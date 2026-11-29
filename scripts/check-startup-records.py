@@ -12,6 +12,9 @@ baseline, current, alternative = map(read, sys.argv[1:4])
 trials = int(sys.argv[4])
 paths_expected = set(map(int, sys.argv[5].split(",")))
 expected_modes = ({"cuda-v0.1.1"}, {"cpu-default", "cpu", "cuda-cold", "cuda-reuse", "auto-cold", "auto-reuse"}, {"cuda-cold"})
+cpu_backend = "cpu-splitmix64-v1-boxmuller"
+forced_backends = {"cpu-default": cpu_backend, "cpu": cpu_backend,
+                   "cuda-v0.1.1": "cuda", "cuda-cold": "cuda", "cuda-reuse": "cuda"}
 for filename, records, modes in zip(sys.argv[1:4], (baseline, current, alternative), expected_modes):
     if {r["mode"] for r in records} != modes or {r["config"]["Paths"] for r in records} != paths_expected:
         raise ValueError(f"missing or extra mode/path coverage in {filename}")
@@ -40,6 +43,15 @@ for filename, records in zip(sys.argv[1:4], (baseline, current, alternative)):
         seen.add(key)
         paths = record["config"]["Paths"]
         summary = record["summary"]
+        backend = record["backend"]
+        identity = f"{record['mode']} trial {record['trial']} in {filename}"
+        if backend != summary["Backend"]:
+            raise ValueError(f"incorrect backend label for {identity}")
+        required = forced_backends.get(record["mode"])
+        if required is not None and backend != required:
+            raise ValueError(f"forced backend mismatch for {identity}: expected {required}, got {backend}")
+        if backend not in (cpu_backend, "cuda"):
+            raise ValueError(f"unknown backend {backend!r} for {identity}")
         if phased:
             if records is baseline:
                 expected_phase, expected_block = "cold-pair", 1 if record["trial"] % 2 else 2
@@ -54,15 +66,15 @@ for filename, records in zip(sys.argv[1:4], (baseline, current, alternative)):
         if "operations" in record:
             operations = record["operations"]
             runs = record["run_elapsed_ns"]
-            if len(runs) != operations or min(runs) <= 0 or runs[0] != record["first_run_ns"]:
+            if operations < 1 or len(runs) != operations or any(value < 0 for value in runs) or runs[0] != record["first_run_ns"]:
                 raise ValueError(f"inconsistent Run clocks: {key}")
+            if any(record[field] < 0 for field in ("elapsed_ns", "prepare_ns", "close_ns")):
+                raise ValueError(f"negative lifecycle clock: {key}")
             if record["elapsed_ns"] < sum(runs) + record["prepare_ns"] + record["close_ns"]:
                 raise ValueError(f"lifecycle excludes measured work: {key}")
-            if record["backend"] != summary["Backend"]:
-                raise ValueError(f"incorrect backend label: {key}")
             if record["mode"] == "auto-reuse" and (len(record.get("decisions", [])) != operations or not all(d["Warm"] for d in record["decisions"])):
                 raise ValueError(f"missing warm routing decisions: {key}")
-        reference = expected[paths] if summary["Backend"] == "cuda" else cpu[paths]
+        reference = expected[paths] if backend == "cuda" else cpu[paths]
         if summary != reference:
             raise ValueError(f"fixed-seed summary mismatch: {key}")
         if "decision" in record and record["decision"]["Backend"] != summary["Backend"]:
