@@ -233,3 +233,83 @@ func TestCUDAPreparedIntegration(t *testing.T) {
 		}
 	}
 }
+
+func TestPreparedDirectBatchUsesActualCount(t *testing.T) {
+	b, cfg := fakeBackend(t, "valid")
+	cfg.Paths, cfg.BatchSize, cfg.Workers, cfg.Steps = 16384, 16384, 1, 1000000
+	p, err := b.Prepare(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	for _, bounds := range []struct {
+		first uint64
+		count int
+	}{{0, 1}, {16383, 1}, {6384, 10000}} { // Last request is exactly 10^10 updates.
+		want, err := b.Batch(context.Background(), cfg, bounds.first, bounds.count)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := p.Batch(context.Background(), cfg, bounds.first, bounds.count)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("actual count %d: prepared/direct parity failed: %v", bounds.count, err)
+		}
+	}
+	before := b.Stats()
+	for _, backend := range []qs.Backend{b, p} {
+		if out, err := backend.Batch(context.Background(), cfg, 0, 10001); err == nil || out != nil {
+			t.Fatalf("oversized actual request accepted by %T: %v", backend, err)
+		}
+	}
+	// Full-run startup must still reject the configured 16.384 billion-update
+	// batch. Only the independently requested direct count changed validation.
+	if lease, err := p.BeginRun(context.Background(), cfg); err == nil {
+		_ = lease.Close()
+		t.Fatal("full configured batch bypassed its native update limit")
+	}
+	if b.Stats() != before || !p.Warm() {
+		t.Fatal("rejected work changed statistics or invalidated the process")
+	}
+	lease, err := p.BeginRunRange(context.Background(), cfg, 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if out, err := p.Batch(ctx, cfg, 16383, 1); !errors.Is(err, context.DeadlineExceeded) || out != nil {
+		t.Fatalf("queued direct batch ignored cancellation: %v", err)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Batch(context.Background(), cfg, 16383, 1); err != nil {
+		t.Fatalf("queued cancellation disrupted subsequent direct work: %v", err)
+	}
+}
+
+func TestCUDAPreparedDirectCountIntegration(t *testing.T) {
+	b := integrationBackend(t)
+	p, err := b.Prepare(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	cfg := qs.DefaultConfig()
+	cfg.Paths, cfg.BatchSize, cfg.Workers, cfg.Steps = 16384, 16384, 1, 1000000
+	// A unit price with zero drift/diffusion keeps a million steps finite and
+	// deterministic while exercising the original adapter rejection on device.
+	cfg.Assets = []qs.Asset{{InitialPrice: 1}}
+	want, err := b.Batch(context.Background(), cfg, 16383, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := p.Batch(context.Background(), cfg, 16383, 1)
+	if err != nil || !reflect.DeepEqual(got, want) || len(got) != 1 || got[0].FinalPrices[0] != 1 || got[0].Returns[0] != 0 || got[0].RealizedVolatility[0] != 0 || got[0].MaxDrawdown[0] != 0 {
+		t.Fatalf("prepared/direct count parity: %+v %v", got, err)
+	}
+	before := b.Stats()
+	if out, err := p.Batch(context.Background(), cfg, 0, 10001); err == nil || out != nil || b.Stats() != before || !p.Warm() {
+		t.Fatalf("oversized actual request must fail before native execution: %v", err)
+	}
+	t.Logf("actual CUDA device: %+v", b.LastMetadata())
+}
