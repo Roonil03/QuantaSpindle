@@ -146,12 +146,13 @@ func (p *Prepared) beginRun(ctx context.Context, cfg qs.Config, warmOnly bool, b
 	return &preparedLease{parent: p, stream: p.stream, warm: warm, bounds: bounds}, warm, nil
 }
 
-// Batch leases the runner for one direct batch. Concurrent calls are serialized.
+// Batch leases the runner for the requested direct batch, using its actual count
+// for the native update limit. Concurrent calls are serialized.
 func (p *Prepared) Batch(ctx context.Context, cfg qs.Config, first uint64, count int) ([]qs.Scenario, error) {
 	if err := validateBatch(ctx, cfg, first, count); err != nil {
 		return nil, err
 	}
-	lease, err := p.BeginRun(ctx, cfg)
+	lease, err := p.BeginRunRange(ctx, cfg, first, uint64(count))
 	if err != nil {
 		return nil, err
 	}

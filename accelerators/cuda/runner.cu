@@ -43,6 +43,38 @@ void put_double(unsigned char* p, double value) {
 struct Record { double terminal, total_return, volatility, drawdown; };
 static_assert(sizeof(Record) == 32, "unexpected record padding");
 
+// Keep the price and exponential powers of two separate when their product
+// has range that exp(log_return) alone does not. The ordinary update below
+// retains its existing arithmetic and Philox stream.
+__device__ double price_after_log_return(double price, double log_return) {
+    if (log_return > 2048) return HUGE_VAL;
+    if (log_return < -2048) return 0;
+    constexpr double ln2_hi = 6.93147180369123816490e-01;
+    constexpr double ln2_lo = 1.90821492927058770002e-10;
+    constexpr double log2_e = 1.44269504088896340736;
+    int exponent;
+    double fraction = frexp(price, &exponent);
+    double power = round(log_return*log2_e);
+    double remainder = (log_return-power*ln2_hi)-power*ln2_lo;
+    double change = expm1(remainder);
+    double scaled = fma(fraction, change, fraction);
+    exponent += int(power);
+    price = ldexp(scaled, exponent);
+    if (price <= 0x1p-1022) {
+        // A rounded mantissa can land halfway between subnormal prices.
+        // Retain its product residual to choose the final rounding direction.
+        double units = ldexp(scaled, exponent+1074);
+        if (units-floor(units) == 0.5) {
+            double residual = fma(fraction, change, fraction-scaled);
+            if (residual != 0) {
+                scaled = nextafter(scaled, copysign(HUGE_VAL, residual));
+                price = ldexp(scaled, exponent);
+            }
+        }
+    }
+    return price;
+}
+
 __global__ void gbm(Record* output, int* invalid, uint64_t count, uint64_t start,
                     uint64_t seed, uint32_t steps, double initial, double mu,
                     double sigma, double dt) {
@@ -55,8 +87,13 @@ __global__ void gbm(Record* output, int* invalid, uint64_t count, uint64_t start
     double drift = (mu-0.5*sigma*sigma)*dt, diffusion = sigma*sqrt(dt);
     for (uint32_t step = 0; step < steps; ++step) {
         double log_return = drift + diffusion*curand_normal_double(&random);
-        double next = price*exp(log_return);
-        if (!isfinite(next) || next <= 0 || !isfinite(log_return)) {
+        if (!isfinite(log_return)) { atomicExch(invalid, 1); return; }
+        double factor = exp(log_return);
+        double next = price*factor;
+        if (factor < 0x1p-1022 || !isfinite(factor) || next <= 0x1p-1022 || next >= 0x1p1023) {
+            next = price_after_log_return(price, log_return);
+        }
+        if (!isfinite(next) || next <= 0) {
             atomicExch(invalid, 1); return;
         }
         double delta = log_return-mean;

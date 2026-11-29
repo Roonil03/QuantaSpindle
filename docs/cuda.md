@@ -12,6 +12,14 @@ returned for every scenario. Multiasset/regime simulation remains available on
 the CPU. Execution impact is a separate CPU overlay; the runner does not execute
 it. Unsupported requests return `cuda.ErrUnsupported` before starting a child.
 
+The current native runner keeps price and exponential powers of two separate
+near float64 range limits, allowing a representable positive price even when a
+step's exponential alone underflows. Ordinary updates retain their existing
+arithmetic and random stream. A genuinely unrepresentable price or required
+summary still fails the batch. Rebuild the native source to obtain this numeric
+correction; the binary protocol is unchanged, so an older compatible runner can
+still exhibit its earlier numerical behavior.
+
 ## Build and use
 
 Install an NVIDIA CUDA toolkit and a host C++ compiler supported by that toolkit.
@@ -64,6 +72,7 @@ or a failing runner fails the tests explicitly.
 - `RunRange` prefers the optional `quantaspindle.RangeRunBackend` interface and calls `BeginRunRange(ctx, cfg, startID, count)`. CUDA and prepared CUDA implement it so session startup and batch validation use selected-count resource limits while retaining `cfg.Paths` as the total ID space. Other backends keep their existing `BeginRun` or direct-batch lifecycle.
 - CUDA starts one native child with `--stream` per run. Its batches are serialized over one binary stream, and the child retains its CUDA device state, events, and output buffers between requests. Separate runs own separate sessions; there is no global pool or reuse across runs.
 - Direct `cuda.Backend.Batch` calls preserve the v1 one-shot interface: one process handles one batch and exits. Existing custom backends that implement only `Backend` keep their original lifecycle.
+- Direct `Prepared.Batch` calls reuse the prepared process and lease only the requested scenario range. The native update limit uses that call's actual count; `Config.BatchSize` continues to determine full-run scheduling and startup validation.
 - Worker count still controls Go scheduling and bounded waves. Multiple workers in one CUDA run queue on the same session; they do not create concurrent kernels. Start with one worker and benchmark the intended batch and scenario counts.
 - The stream greeting is bounded by five seconds, or a shorter configured timeout. An older one-shot-only runner is rejected with a rebuild requirement; rebuild the runner together with the Go adapter.
 - `Backend.Timeout` bounds each request/response exchange, defaulting to five minutes. Caller cancellation terminates the child. Requests waiting for the session and active work remain subject to cancellation. The whole-run CLI timeout also bounds the run.
