@@ -86,3 +86,21 @@ For another machine, save the public two-stage Dockerfile from the [earlier expe
 The script compiles both native executables with `nvcc -std=c++17 -O3 --fmad=false -arch=sm_86 -cudart=static`. The optional environment variables `TRIALS`, `REPEATS` and `PATHS_LIST` narrow the experiment. By default the script runs the device tests and full matrix, then calls `scripts/check-startup-records.py` and `scripts/summarize-startup.py`. They check completeness, routing, replay and timing boundaries and summarize each experiment separately.
 
 The current benchmark script also accepts `CUDA_ARCH`, defaulting to `sm_86`. Pass, for example, `-e CUDA_ARCH=sm_80` to `docker run` when that target is supported by your toolkit and GPU. Both tagged and current native builds use the selected target, which is recorded as `CUDA_ARCH=<target>` in `environment.txt`, including `PHASE=baseline-build` runs. The historical source selected above retains its original flags; use the current script for this option and record the new source and hardware as a separate experiment. Run the bounded command/metadata check with `python3 -m unittest scripts/test_benchmark_arch.py` in a Linux environment; it uses compiler stubs and produces no GPU timings.
+
+### Current startup record handling
+
+The current `qsstartup` harness keeps the first occurrence of each mode and complete requested configuration before warm-up. Repeated paths, workers, batches, or modes do not add duplicate samples; equivalent integer spellings also resolve to the same case. Different modes remain separate experiments, including `cpu-default` and `cpu` when their configurations coincide. Every unique case has one discarded warm-up and one record per requested trial. Alternate measured trials still reverse that first-seen case order.
+
+A very short lifecycle or Run can measure zero nanoseconds on a host with coarse timer resolution. The harness retains the measured zero clocks and every requested trial. It omits `scenarios_per_second` when the total lifecycle duration is zero, because the rate is unavailable; it does not substitute a duration, report zero throughput, or retry until obtaining a positive sample. Positive lifecycle samples continue to include their measured rate. The startup summarizer accepts these records and retains zero timings in its distributions. The release checker accepts nonnegative Run clocks while still rejecting negative clocks and lifecycles shorter than their measured work.
+
+The checker also enforces each forced mode's backend before choosing the replay reference: `cpu-default` and `cpu` require `cpu-splitmix64-v1-boxmuller`; `cuda-v0.1.1`, `cuda-cold`, and `cuda-reuse` require `cuda`. A record's backend label must agree with `summary.Backend`, including tagged records. Automatic modes can legitimately report either known backend, with their recorded selection agreeing with the summary. This prevents a forced-CUDA record from passing simply by claiming the CPU backend and copying a CPU summary, and likewise rejects forced CPU trials labeled CUDA.
+
+A small CPU-only check needs no CUDA installation:
+
+```sh
+go run ./cmd/qsstartup -modes cpu-default,cpu-default -paths 1,1 -trials 5 > startup.jsonl
+python3 scripts/summarize-startup.py startup.jsonl
+python3 -m unittest scripts/test_startup_records.py
+```
+
+The tests include synthetic complete sweeps for the verifier and a built-command/summarizer integration check. Synthetic CUDA records test the file contract and do not represent GPU execution or timing measurements.

@@ -33,6 +33,10 @@ type benchCase struct {
 }
 
 func run() error {
+	return runWithClock(time.Now)
+}
+
+func runWithClock(now func() time.Time) error {
 	modes := flag.String("modes", "cpu-default,cpu,cuda-cold,cuda-reuse,auto-cold,auto-reuse", "comma-separated measurement modes")
 	runner := flag.String("cuda-runner", "", "trusted CUDA executable")
 	paths := flag.String("paths", "256,4096,16384,524288", "scenario counts")
@@ -57,34 +61,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	var cases []benchCase
-	for _, count := range counts {
-		for _, mode := range strings.Split(*modes, ",") {
-			cfg := qs.DefaultConfig()
-			cfg.Paths = count
-			switch mode {
-			case "cpu-default", "auto-cold", "auto-reuse":
-				cases = append(cases, benchCase{mode, cfg})
-			case "cpu":
-				for _, w := range ws {
-					for _, b := range bs {
-						c := cfg
-						c.Workers, c.BatchSize = w, b
-						cases = append(cases, benchCase{mode, c})
-					}
-				}
-			case "cuda-cold", "cuda-reuse":
-				cfg.Workers, cfg.BatchSize = 1, 16384
-				cases = append(cases, benchCase{mode, cfg})
-			default:
-				return fmt.Errorf("unknown mode %q", mode)
-			}
-		}
-	}
-	for _, c := range cases {
-		if err := c.config.Validate(); err != nil {
-			return err
-		}
+	cases, err := buildCases(*modes, counts, ws, bs)
+	if err != nil {
+		return err
 	}
 	encoder := json.NewEncoder(os.Stdout)
 	for trial := -1; trial < *trials; trial++ {
@@ -97,7 +76,7 @@ func run() error {
 			runtime.GC()
 			var before, after runtime.MemStats
 			runtime.ReadMemStats(&before)
-			record, err := measure(item, *runner, *repeats)
+			record, err := measureWithClock(item, *runner, *repeats, now)
 			runtime.ReadMemStats(&after)
 			if err != nil {
 				return fmt.Errorf("%s paths=%d: %w", item.mode, item.config.Paths, err)
@@ -116,7 +95,65 @@ func run() error {
 	return nil
 }
 
+// buildCases keeps the first occurrence of each mode and complete requested
+// configuration. Different modes remain separate experiments even if they use
+// the same config, matching summarize-startup.py's grouping identity.
+func buildCases(modes string, counts, workers, batches []int) ([]benchCase, error) {
+	var cases []benchCase
+	type caseKey struct{ mode, config string }
+	seen := make(map[caseKey]bool)
+	add := func(mode string, cfg qs.Config) error {
+		if err := cfg.Validate(); err != nil {
+			return err
+		}
+		encoded, err := json.Marshal(cfg)
+		if err != nil {
+			return err
+		}
+		key := caseKey{mode, string(encoded)}
+		if !seen[key] {
+			seen[key] = true
+			cases = append(cases, benchCase{mode, cfg})
+		}
+		return nil
+	}
+	for _, count := range counts {
+		for _, mode := range strings.Split(modes, ",") {
+			cfg := qs.DefaultConfig()
+			cfg.Paths = count
+			switch mode {
+			case "cpu-default", "auto-cold", "auto-reuse":
+				if err := add(mode, cfg); err != nil {
+					return nil, err
+				}
+			case "cpu":
+				for _, w := range workers {
+					for _, b := range batches {
+						c := cfg
+						c.Workers, c.BatchSize = w, b
+						if err := add(mode, c); err != nil {
+							return nil, err
+						}
+					}
+				}
+			case "cuda-cold", "cuda-reuse":
+				cfg.Workers, cfg.BatchSize = 1, 16384
+				if err := add(mode, cfg); err != nil {
+					return nil, err
+				}
+			default:
+				return nil, fmt.Errorf("unknown mode %q", mode)
+			}
+		}
+	}
+	return cases, nil
+}
+
 func measure(item benchCase, runner string, repeats int) (map[string]any, error) {
+	return measureWithClock(item, runner, repeats, time.Now)
+}
+
+func measureWithClock(item benchCase, runner string, repeats int, now func() time.Time) (map[string]any, error) {
 	ctx := context.Background()
 	cfg := item.config
 	record := map[string]any{"mode": item.mode, "config": cfg}
@@ -128,7 +165,7 @@ func measure(item benchCase, runner string, repeats int) (map[string]any, error)
 	if strings.HasSuffix(item.mode, "reuse") {
 		operations += repeats
 	}
-	started := time.Now()
+	started := now()
 	switch item.mode {
 	case "cuda-cold":
 		gpu := &cuda.Backend{Runner: runner}
@@ -153,13 +190,13 @@ func measure(item benchCase, runner string, repeats int) (map[string]any, error)
 		record["decision"] = selection.Decision
 		stats = func() cuda.Statistics { value, _ := selection.CUDAStats(); return value }
 	}
-	prepared := time.Now()
+	prepared := now()
 	var elapsed []int64
 	var decisions []hybrid.Decision
 	var summary qs.RunSummary
 	var summaries []qs.RunSummary
 	for i := 0; i < operations; i++ {
-		runStart := time.Now()
+		runStart := now()
 		var err error
 		if preparedAuto != nil {
 			var selection *hybrid.Selection
@@ -176,7 +213,7 @@ func measure(item benchCase, runner string, repeats int) (map[string]any, error)
 		} else {
 			summary, err = qs.Run(ctx, cfg, backend, nil)
 		}
-		elapsed = append(elapsed, time.Since(runStart).Nanoseconds())
+		elapsed = append(elapsed, now().Sub(runStart).Nanoseconds())
 		if err != nil {
 			if closeBackend != nil {
 				_ = closeBackend()
@@ -185,13 +222,13 @@ func measure(item benchCase, runner string, repeats int) (map[string]any, error)
 		}
 		summaries = append(summaries, summary)
 	}
-	closing := time.Now()
+	closing := now()
 	if closeBackend != nil {
 		if err := closeBackend(); err != nil {
 			return nil, err
 		}
 	}
-	finished := time.Now()
+	finished := now()
 	for _, other := range summaries[1:] {
 		if !reflect.DeepEqual(summaries[0], other) {
 			return nil, fmt.Errorf("repeated fixed-seed Run changed summary")
@@ -208,7 +245,11 @@ func measure(item benchCase, runner string, repeats int) (map[string]any, error)
 	if len(decisions) > 0 {
 		record["decisions"] = decisions
 	}
-	record["scenarios_per_second"] = float64(cfg.Paths) * float64(operations) / total.Seconds()
+	// A valid short lifecycle can be below the host timer's resolution. Keep
+	// its measured clocks and leave the unavailable rate out of JSON.
+	if total > 0 {
+		record["scenarios_per_second"] = float64(cfg.Paths) * float64(operations) / total.Seconds()
+	}
 	if stats != nil {
 		if value := stats(); value.Batches > 0 {
 			record["cuda"] = value
