@@ -141,31 +141,54 @@ func stableCeil(x float64) int {
 // PortfolioLoss returns sum(holdings[i]*(initial[i]-final[i])). All prices must
 // be positive, finite and in a consistent currency; holdings may be short. There
 // is no financing, dividend, rebalancing or cash-account convention implicit here.
+// Difference and product residuals are retained through aggregation; range
+// boundaries and severe cancellation use exact input recomputation.
 func PortfolioLoss(initial, final, holdings []float64) (float64, error) {
 	if len(initial) == 0 || len(final) != len(initial) || len(holdings) != len(initial) {
 		return 0, fmt.Errorf("portfolio dimensions mismatch")
 	}
-	loss, correction := 0.0, 0.0
-	overflow := false
+	loss, correction, largestTerm := 0.0, 0.0, 0.0
+	retry, rounded := false, false
 	for i, p := range initial {
 		if !finite(p) || p <= 0 || !finite(final[i]) || final[i] <= 0 || !finite(holdings[i]) {
 			return 0, fmt.Errorf("invalid portfolio input %d", i)
 		}
-		term := holdings[i] * (p - final[i])
-		if !finite(term) {
-			overflow = true
-		}
-		if !overflow {
-			loss, correction = riskAdd(loss, correction, term)
-			overflow = !finite(loss) || !finite(correction)
+		if !retry {
+			// Error-free subtraction retains changes that round away before
+			// multiplication. FMA likewise recovers each product's residual.
+			difference, residual := riskAdd(p, 0, -final[i])
+			rounded = rounded || residual != 0
+			for _, part := range [2]float64{difference, residual} {
+				if part == 0 || holdings[i] == 0 {
+					continue
+				}
+				term := holdings[i] * part
+				// Below this scale a 106-bit product may have bits below
+				// the smallest subnormal; FMA cannot retain those bits. The
+				// cutoff leaves a bit of headroom for product rounding.
+				if !finite(term) || math.Abs(term) < 0x1p-968 {
+					retry = true
+					break
+				}
+				productResidual := math.FMA(holdings[i], part, -term)
+				loss, correction = riskAdd(loss, correction, term)
+				if productResidual != 0 {
+					loss, correction = riskAdd(loss, correction, productResidual)
+					rounded = true
+				}
+				largestTerm = math.Max(largestTerm, math.Abs(term))
+			}
+			rounded = rounded || correction != 0
+			retry = retry || !finite(loss) || !finite(correction)
 		}
 	}
 	loss += correction
-	if overflow || !finite(loss) {
+	if retry || !finite(loss) || (rounded && math.Abs(loss) < largestTerm*0x1p-26) {
 		// Products of float64 inputs span 4196 binary places, including
 		// subnormals. This precision holds their exact differences, products,
 		// and sum, with extra bits for the element count. Recompute from inputs
-		// so overflowing individual products can cancel before conversion.
+		// so overflowing/underflowing products or severe cancellation can
+		// recover the low bits before a single final conversion.
 		precision := uint(4196 + bits.Len(uint(len(initial))))
 		var sum, term, price, holding big.Float
 		sum.SetPrec(precision)

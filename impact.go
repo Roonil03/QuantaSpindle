@@ -3,6 +3,7 @@ package quantaspindle
 import (
 	"fmt"
 	"math"
+	"math/big"
 )
 
 // SquareRootImpact is an optional, independent execution overlay. Volatility is
@@ -84,6 +85,12 @@ func (m SquareRootImpact) Execute(mid, quantity float64) (Execution, error) {
 	if adjustmentExponent != 0 {
 		e.ExecutionPrice = math.FMA(mid, sign*adjustment, e.ExecutionPrice)
 	}
+	if sign < 0 && adjustmentExponent == 0 && math.Abs(adjustment-1) < 0x1p-26 {
+		// Summing the two fractions first can erase the entire positive
+		// sale price near one. Recompute this cancellation boundary from
+		// the represented fractions before rounding the resulting price.
+		e.ExecutionPrice = impactSellPrice(mid, m.HalfSpread, e.TemporaryImpact)
+	}
 	// Fuse the displacement with the starting price so small impacts do not
 	// disappear when 1+impact rounds to one before multiplying by mid.
 	e.PostTradeMid = math.FMA(mid, sign*e.PermanentImpact, mid)
@@ -93,6 +100,23 @@ func (m SquareRootImpact) Execute(mid, quantity float64) (Execution, error) {
 		return Execution{}, fmt.Errorf("impact produces invalid price or cash value")
 	}
 	return e, nil
+}
+
+// impactSellPrice evaluates mid*(1-spread-temporary) exactly before the final
+// conversion. Products of float64 values span at most 4196 binary places;
+// two extra bits cover addition. Only near-zero sale prices pay this cost.
+func impactSellPrice(mid, spread, temporary float64) float64 {
+	const precision = 4198
+	var price, fraction, term big.Float
+	price.SetPrec(precision).SetFloat64(mid)
+	fraction.SetPrec(precision).SetFloat64(spread)
+	term.SetPrec(precision).SetFloat64(temporary)
+	fraction.Add(&fraction, &term)
+	term.SetInt64(1)
+	fraction.Sub(&term, &fraction)
+	price.Mul(&price, &fraction)
+	value, _ := price.Float64()
+	return value
 }
 
 // squareRootImpactFraction keeps the ratio and product exponents separate so
