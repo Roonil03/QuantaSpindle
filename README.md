@@ -3,11 +3,11 @@
 ![License: GPL version 3](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Go version](https://img.shields.io/badge/Go-1.27.1-00ADD8)
 [![Checks](https://github.com/Roonil03/QuantaSpindle/actions/workflows/checks.yml/badge.svg)](https://github.com/Roonil03/QuantaSpindle/actions/workflows/checks.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/Roonil03/QuantaSpindle.svg)](https://pkg.go.dev/github.com/Roonil03/QuantaSpindle@v0.1.2)
+[![Go Reference](https://pkg.go.dev/badge/github.com/Roonil03/QuantaSpindle.svg)](https://pkg.go.dev/github.com/Roonil03/QuantaSpindle@v0.1.3)
 
 QuantaSpindle is a Go library and CLI for reproducible synthetic financial market scenarios. It provides bounded CPU simulation and an optional native CUDA backend, with ordered results, cancellation, and explicit model assumptions.
 
-The v0.1.2 CLI chooses CPU or CUDA before generating a run's output. It keeps the requested financial model, seed and output fields. The execution backend determines the random generator, so pin `-backend cpu` or `-backend cuda` when replaying a run. The v0.1.1 CLI defaults to CPU.
+The CLI chooses CPU or CUDA before generating a run's output. It keeps the requested financial model, seed and output fields. The execution backend determines the random generator, so pin `-backend cpu` or `-backend cuda` when replaying a run.
 
 ## Install and run
 
@@ -16,13 +16,13 @@ Use the official Go 1.27.1 toolchain or a later supported release. There are no 
 Install the tagged library in your Go module:
 
 ```sh
-go get github.com/Roonil03/QuantaSpindle@v0.1.2
+go get github.com/Roonil03/QuantaSpindle@v0.1.3
 ```
 
 Install and run the CLI:
 
 ```sh
-go install github.com/Roonil03/QuantaSpindle/cmd/quantaspindle@v0.1.2
+go install github.com/Roonil03/QuantaSpindle/cmd/quantaspindle@v0.1.3
 quantaspindle -paths 10000 -steps 252 -seed 42 -workers 4 -batch 128 -summary-only
 ```
 
@@ -42,7 +42,7 @@ CLI output is newline-delimited JSON. The first record contains configuration an
 
 `-config path.json` loads a strict JSON object over explicit defaults. Unknown fields, extra JSON values, and invalid parameters return errors. Explicit flags override matching config values. `-store-paths` requests asset-major paths including the initial price. Use the Go API for custom models, sinks, portfolio holdings, and risk/impact summaries.
 
-When building from the current checkout, `-h` and `--help` print usage and exit successfully. Unknown flags and invalid inputs exit nonzero.
+`-h` and `--help` print usage and exit successfully. Unknown flags and invalid inputs exit nonzero.
 
 `-json-errors` additionally emits one JSON error record on stdout for flag, configuration, validation, or backend-selection failures before metadata. Stderr diagnostics and nonzero failure exits are retained. Failures after metadata include `elapsed_ns` and the available selection/CUDA statistics in their existing error record, without a duplicate startup record or a successful summary. [CLI error records and option-scan rules](docs/cli-errors.md)
 
