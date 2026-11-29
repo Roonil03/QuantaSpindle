@@ -95,7 +95,13 @@ func simulate(ctx context.Context, c Config, l [][]float64, id uint64) (Scenario
 	s := Scenario{ID: id, Seed: ScenarioSeed(c.Seed, id), FinalPrices: make([]float64, n), Returns: make([]float64, n), RealizedVolatility: make([]float64, n), MaxDrawdown: make([]float64, n)}
 	prices := s.FinalPrices
 	peaks := make([]float64, n)
-	moments := make([]scaledMoments, n)
+	// Keep the common single-asset state on the stack even as the centered
+	// accumulator grows beyond the compiler's small dynamic-slice threshold.
+	var singleMoment [1]scaledMoments
+	moments := singleMoment[:]
+	if n > 1 {
+		moments = make([]scaledMoments, n)
+	}
 	eps := make([]float64, n)
 	for i, a := range c.Assets {
 		prices[i] = a.InitialPrice
@@ -237,12 +243,14 @@ func priceAfterLogReturn(price, lr float64) float64 {
 	return price
 }
 
-// scaledMoments maintains Welford moments in power-of-two normalized units.
+// scaledMoments maintains Welford moments centered on the first observation,
+// in power-of-two normalized units. Centering retains differences between
+// adjacent observations even when their uncentered mean rounds to an endpoint.
 // Squared deviations remain representable even for subnormal log returns.
 // One accumulator per asset keeps memory independent of the number of steps.
 type scaledMoments struct {
-	mean, m2, inverse float64
-	exponent          int
+	anchor, mean, m2, inverse float64
+	exponent                  int
 }
 
 func (m *scaledMoments) add(x float64, count int) {
@@ -254,15 +262,23 @@ func (m *scaledMoments) add(x float64, count int) {
 	}
 	magnitude := math.Abs(scaled)
 	// Normalize the first nonzero tiny value before squaring deviations.
-	if magnitude > 1 || (x != 0 && magnitude < 0x1p-128 && m.mean == 0 && m.m2 == 0) {
+	// Zero centered moments can also describe a constant nonzero prefix;
+	// include its anchor so a later tiny value cannot rescale that prefix up.
+	if magnitude > 1 || (x != 0 && magnitude < 0x1p-128 && m.anchor == 0 && m.mean == 0 && m.m2 == 0) {
 		_, exponent := math.Frexp(math.Abs(x))
 		shift := m.exponent - exponent
+		m.anchor = math.Ldexp(m.anchor, shift)
 		m.mean = math.Ldexp(m.mean, shift)
 		m.m2 = math.Ldexp(m.m2, 2*shift)
 		m.exponent = exponent
 		m.inverse = math.Ldexp(1, -exponent)
 		scaled = math.Ldexp(x, -exponent)
 	}
+	if count == 1 {
+		m.anchor = scaled
+		return
+	}
+	scaled -= m.anchor
 	delta := scaled - m.mean
 	m.mean += delta / float64(count)
 	m.m2 += delta * (scaled - m.mean)
