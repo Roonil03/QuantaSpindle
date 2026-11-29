@@ -1,19 +1,23 @@
 # Changelog
 
-## Unreleased
+## v0.1.3 - 2026-11-30
 
-- Retain CPU sample volatility for adjacent log returns in either order by centering the bounded streaming accumulator on its first observation.
-- Recover finite CUDA prices when a step exponential underflows, retaining errors for unrepresentable prices and summaries.
-- Validate prepared CUDA direct-batch leases against the requested count rather than a hypothetical configured full batch.
-- Include Go build information and per-mode resolved CUDA runner SHA-256 identity in direct `qsbench` trial records, collected before timing.
-- Add `CPU.Prepare` and `PreparedCPU.Batch` to reuse a validated correlation factor across arbitrary batches, with owned configuration snapshots and concurrent calls.
-- Preserve cancellation residuals in run summary means, finite means when scenario totals overflow, and successfully delivered partial-run summaries.
-- Retain representable CPU price increments from tiny log returns using compensated exponential updates.
-- Preserve finite impact prices and costs when spread plus temporary impact exceeds float64, and retain representable permanent midpoint moves.
-- Allow overflowing portfolio loss products to cancel before rounding the final loss to float64.
-- Preserve sample standard deviations for tiny and subnormal losses in risk summaries.
-- Compute finite risk means and expected shortfall across signed loss extremes, preserving cancellation residuals and subnormal mean rounding.
-- Deduplicate effective mode/configuration pairs in `qsbench` sweeps so each case receives one warm-up and one sample per trial.
+### Simulation and replay
+
+- Run explicit scenario ID ranges on CPU or CUDA with `RunRange` and the CLI flags `-start-id` and `-count`. The range retains its original IDs and seed mapping. Use `-select-only` to preview automatic backend selection for a full run. [CUDA ranges and selection](https://github.com/Roonil03/QuantaSpindle/blob/v0.1.3/docs/cuda.md#scenario-ranges-and-selection-preview)
+- Reuse a validated CPU correlation factor across concurrent batches with `CPU.Prepare` and `PreparedCPU.Batch`. The prepared CPU backend owns a snapshot of its configuration.
+- Aggregate delivered scenarios across disjoint ranges with `RunRangeWithState` and binary-serializable `RunSummaryState`. Merges check provenance and reject overlapping ranges. A returned state can represent a successfully delivered prefix after a failed run. [Mergeable range summaries](https://github.com/Roonil03/QuantaSpindle/blob/v0.1.3/docs/range-summary-state.md)
+
+### Risk and numerical fixes
+
+- Estimate empirical VaR and expected shortfall from streamed losses using `LossHistogram`. Callers supply the bounds and bin count, and the API returns intervals for both estimates. [Streamed tail-risk intervals](https://github.com/Roonil03/QuantaSpindle/blob/v0.1.3/docs/tail-risk.md)
+- Preserve sample deviation for tiny and subnormal losses. Risk means, expected shortfall, and run summary means retain finite results and cancellation residuals in cases where intermediate arithmetic previously overflowed or rounded them away.
+- Preserve representable prices and volatility at floating-point boundaries, including tiny CPU log returns and CUDA steps whose direct exponential underflows. Prepared CUDA direct batches validate the requested count. Portfolio loss and square-root impact calculations retain representable results across overflowing intermediate terms and near rounding boundaries.
+
+### CLI and benchmarks
+
+- Add `-validate-only`, `-progress-every`, and opt-in `-json-errors` for startup failures. Errors after run metadata include elapsed time and available routing or CUDA statistics. [CLI error records](https://github.com/Roonil03/QuantaSpindle/blob/v0.1.3/docs/cli-errors.md)
+- Deduplicate effective `qsbench` cases before warm-up, record Go build and CUDA runner identities, and strengthen startup benchmark case and timing validation. Benchmark build scripts accept an explicit CUDA architecture. Published v0.1.2 timings describe their recorded source and hardware. [Benchmark guide](https://github.com/Roonil03/QuantaSpindle/blob/v0.1.3/docs/benchmarks.md)
 
 ## v0.1.2 - 2026-11-15
 
