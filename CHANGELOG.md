@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Retain CPU sample volatility for adjacent log returns in either order by centering the bounded streaming accumulator on its first observation.
 - Recover finite CUDA prices when a step exponential underflows, retaining errors for unrepresentable prices and summaries.
 - Validate prepared CUDA direct-batch leases against the requested count rather than a hypothetical configured full batch.
 - Include Go build information and per-mode resolved CUDA runner SHA-256 identity in direct `qsbench` trial records, collected before timing.
