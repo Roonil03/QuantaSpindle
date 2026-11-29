@@ -126,6 +126,9 @@ func TestSquareRootImpactPositiveSaleBoundary(t *testing.T) {
 					if math.Abs(got.Cost-cost) > math.Abs(cost-math.Nextafter(cost, 0)) {
 						t.Fatalf("cost %.17g, rational %.17g", got.Cost, cost)
 					}
+					if mid == 16 && spread == .5 && quantity == -1 && got.Cost != 16 {
+						t.Fatalf("reported sale cost %g, want 16", got.Cost)
+					}
 				})
 			}
 		}

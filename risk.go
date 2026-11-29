@@ -164,8 +164,9 @@ func PortfolioLoss(initial, final, holdings []float64) (float64, error) {
 				}
 				term := holdings[i] * part
 				// Below this scale a 106-bit product may have bits below
-				// the smallest subnormal; FMA cannot retain those bits.
-				if !finite(term) || math.Abs(term) < 0x1p-969 {
+				// the smallest subnormal; FMA cannot retain those bits. The
+				// cutoff leaves a bit of headroom for product rounding.
+				if !finite(term) || math.Abs(term) < 0x1p-968 {
 					retry = true
 					break
 				}
