@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>QuantaSpindle · Monte Carlo simulation</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="shell header-content">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>QuantaSpindle</span>
+      </div>
+      <span class="local-label"><span aria-hidden="true"></span>Local workspace</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="page-heading">
+      <h1>Monte Carlo simulation</h1>
+      <p>Simulate a single asset and explore how its return and risk vary across scenarios.</p>
+    </div>
+
+    <div class="workspace">
+      <section class="card settings" aria-labelledby="settings-heading">
+        <div class="settings-header">
+          <h2 id="settings-heading">Run configuration</h2>
+          <p>Geometric Brownian motion</p>
+        </div>
+        <form id="simulation-form">
+          <div class="field-grid">
+            <div class="field">
+              <label for="paths">Scenarios</label>
+              <input id="paths" name="paths" type="number" min="1" max="1000000000" value="1000" required>
+            </div>
+            <div class="field">
+              <label for="steps">Time steps</label>
+              <input id="steps" name="steps" type="number" min="1" max="1000000" value="252" required aria-describedby="horizon">
+            </div>
+            <p class="field-note full-width" id="horizon">1 year at 252 steps per year</p>
+            <div class="field full-width">
+              <label for="seed">Random seed</label>
+              <input id="seed" name="seed" type="text" inputmode="numeric" pattern="[0-9]+" value="1" autocomplete="off" spellcheck="false" required aria-describedby="seed-note">
+              <p class="field-note" id="seed-note">Reuse a seed to repeat the same random sequence.</p>
+            </div>
+          </div>
+
+          <fieldset class="asset-fields">
+            <legend>Asset assumptions</legend>
+            <div class="field-grid">
+              <div class="field full-width">
+                <label for="initial-price">Initial price</label>
+                <input id="initial-price" name="initialPrice" type="number" min="0" step="any" value="100" required>
+              </div>
+              <div class="field">
+                <label for="drift">Annual drift</label>
+                <div class="with-unit">
+                  <input id="drift" name="drift" type="number" step="any" value="5" required aria-describedby="percentage-unit">
+                  <span aria-hidden="true">%</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="volatility">Annual volatility</label>
+                <div class="with-unit">
+                  <input id="volatility" name="volatility" type="number" min="0" step="any" value="20" required aria-describedby="percentage-unit">
+                  <span aria-hidden="true">%</span>
+                </div>
+              </div>
+              <span class="sr-only" id="percentage-unit">Percent</span>
+            </div>
+          </fieldset>
+
+          <fieldset class="backend-field" aria-describedby="backend-note">
+            <legend>Execution backend</legend>
+            <div class="segments">
+              <label><input type="radio" name="backend" value="auto" checked><span>Auto</span></label>
+              <label><input type="radio" name="backend" value="cpu"><span>CPU</span></label>
+              <label><input type="radio" name="backend" value="cuda"><span>CUDA</span></label>
+            </div>
+            <p class="field-note" id="backend-note">Let the engine choose the backend.</p>
+          </fieldset>
+
+          <div class="actions">
+            <button type="submit" id="run-button">Run simulation</button>
+            <button type="button" class="cancel-button" id="cancel-button" hidden>Cancel</button>
+          </div>
+          <p id="run-status" class="run-status" role="status" aria-atomic="true"></p>
+          <p id="run-error" class="run-error" role="alert" hidden></p>
+          <noscript><p class="run-error">Enable JavaScript to run simulations in this browser.</p></noscript>
+        </form>
+      </section>
+
+      <section class="results" aria-labelledby="results-heading">
+        <div class="results-header">
+          <h2 id="results-heading">Simulation results</h2>
+          <div class="run-meta" id="run-meta" hidden>
+            <span id="result-backend" class="backend-chip"></span>
+            <span id="result-scenarios"></span>
+          </div>
+        </div>
+
+        <dl class="metrics">
+          <div class="card metric">
+            <dt>Mean return</dt>
+            <dd id="mean-return">&mdash;</dd>
+            <dd class="metric-note">Across the simulation horizon</dd>
+          </div>
+          <div class="card metric">
+            <dt>Mean realized volatility</dt>
+            <dd id="mean-volatility">&mdash;</dd>
+            <dd class="metric-note">Annualized</dd>
+          </div>
+          <div class="card metric">
+            <dt>Mean max drawdown</dt>
+            <dd id="mean-drawdown">&mdash;</dd>
+            <dd class="metric-note">Largest peak-to-trough declines</dd>
+          </div>
+        </dl>
+
+        <section class="card distribution" aria-labelledby="distribution-heading">
+          <div class="distribution-heading">
+            <div>
+              <h3 id="distribution-heading">Terminal return distribution</h3>
+              <p>Scenario returns at the final time step</p>
+            </div>
+            <p class="sample-count" id="sample-count" hidden></p>
+          </div>
+
+          <div class="chart-empty" id="chart-empty">
+            <div class="empty-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <strong>No results yet</strong>
+            <p>Run a simulation to see the distribution.</p>
+          </div>
+
+          <div class="chart" id="chart" hidden aria-hidden="true">
+            <p class="axis-label">Scenario count</p>
+            <div class="plot">
+              <div id="count-ticks" class="count-ticks"></div>
+              <div id="plot-area" class="plot-area">
+                <div class="zero-line" id="zero-line" hidden></div>
+                <div id="bars" class="bars"></div>
+              </div>
+              <div id="return-ticks" class="return-ticks"></div>
+            </div>
+            <p class="axis-label return-axis">Terminal return</p>
+          </div>
+
+          <p class="chart-summary" id="chart-summary" hidden></p>
+          <details id="histogram-details" hidden>
+            <summary>View bin counts</summary>
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">Terminal return histogram bin counts</caption>
+                <thead><tr><th scope="col">Return or interval</th><th scope="col">Scenarios</th></tr></thead>
+                <tbody id="histogram-rows"></tbody>
+              </table>
+              <p class="field-note" id="bin-note">Intervals include the lower bound. The last interval also includes the upper bound.</p>
+            </div>
+          </details>
+        </section>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

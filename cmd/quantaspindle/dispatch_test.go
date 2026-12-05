@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -16,6 +17,19 @@ import (
 	qs "github.com/Roonil03/QuantaSpindle"
 	"github.com/Roonil03/QuantaSpindle/hybrid"
 )
+
+func TestCLIGUIHelp(t *testing.T) {
+	for _, args := range [][]string{{"-h"}, {"gui", "-h"}} {
+		var output, diagnostic bytes.Buffer
+		err := execute(context.Background(), args, &output, &diagnostic)
+		if !errors.Is(err, flag.ErrHelp) || output.Len() != 0 || !strings.Contains(diagnostic.String(), "quantaspindle gui") {
+			t.Fatalf("%v: err=%v stdout=%q stderr=%q", args, err, &output, &diagnostic)
+		}
+	}
+	if err := execute(context.Background(), []string{"gui", "extra"}, io.Discard, io.Discard); err == nil {
+		t.Fatal("gui accepted an unexpected positional argument")
+	}
+}
 
 func dispatchRunner(t *testing.T, mode string) (string, string) {
 	t.Helper()
