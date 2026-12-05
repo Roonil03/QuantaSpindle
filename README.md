@@ -109,6 +109,10 @@ func main() {
 
 ## Local browser GUI (unreleased v0.1.4)
 
+![QuantaSpindle GUI with the Running indicator and Cancel button visible beside the terminal-return histogram](docs/images/gui-running.png)
+
+The CPU is generating 500,000 scenarios. The metrics and histogram show the previous completed run of 10,000 scenarios, with 4,096 plotted.
+
 From a checkout of the GUI branch, start the server with:
 
 ```sh
