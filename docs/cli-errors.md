@@ -38,7 +38,7 @@ A simulation or cleanup failure after metadata emits its existing `type:error` r
 
 CPU errors do not claim CUDA statistics. The completed count is the number of scenarios accepted by the output sink in this invocation, including when `-summary-only` omits their records. A simulation or cleanup failure can leave a delivered prefix and never emits a successful summary.
 
-A stdout write or flush failure can leave a partial or missing record, including the startup error requested by `-json-errors`. Once metadata output has been attempted, the CLI does not append a startup error. Accepted scenarios may still be buffered, so their count does not guarantee delivery to the consumer. A final flush can fail after summary output has been attempted. Check the process exit status as well as the JSON records before treating the command as successful.
+A stdout write or flush failure can leave a partial or missing record, including the startup error requested by `-json-errors`. Once output has been attempted, the CLI does not append a startup error. Accepted scenarios may still be buffered, so their count does not guarantee delivery to the consumer. A final flush can fail after summary output has been attempted. Check the process exit status as well as the JSON records before treating the command as successful.
 
 For example, this valid configuration overflows numerically during a CPU run, after metadata:
 

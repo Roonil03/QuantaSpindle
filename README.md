@@ -38,13 +38,13 @@ go build ./cmd/quantaspindle
 
 The first JSON record identifies the requested and selected backend. A CPU-only machine can use the same tagged CLI installation.
 
-CLI output is newline-delimited JSON. The first record contains configuration and toolchain provenance. Scenario records follow in ID order, then a summary. `-summary-only` omits individual records. Simulation or cleanup failures emit an error record when stdout remains writable and never emit a successful final summary. A failed run returns a nonzero exit status and may already have delivered a prefix. Output failures can leave incomplete records or occur while flushing a summary, so check the exit status as well as the final record. `-timeout 30s` bounds the run. Interrupting the process cancels work.
+CLI output is newline-delimited JSON. The first record contains configuration and toolchain provenance. Scenario records follow in ID order, then a summary. `-summary-only` omits individual records. Simulation or cleanup failures after run metadata emit an error record when stdout remains writable and never emit a successful final summary. A failed run returns a nonzero exit status and may already have delivered a prefix. Output failures can leave incomplete records or occur while flushing a summary, so check the exit status as well as the final record. `-timeout 30s` bounds the run. Interrupting the process cancels work.
 
 `-config path.json` loads a strict JSON object over explicit defaults. Unknown fields, extra JSON values, and invalid parameters return errors. Explicit flags override matching config values. `-store-paths` requests asset-major paths including the initial price. Use the Go API for custom models, sinks, portfolio holdings, and risk/impact summaries.
 
 `-h` and `--help` print usage and exit successfully. Unknown flags and invalid inputs exit nonzero.
 
-`-json-errors` additionally emits one JSON error record on writable stdout for flag, configuration, validation, or backend-selection failures before output begins. Stderr diagnostics and nonzero failure exits are retained. Once output is attempted, no startup error record is appended. Simulation and cleanup failures emit their usual error record with `elapsed_ns` and available selection/CUDA statistics when stdout remains writable, regardless of this option. [CLI error records and option-scan rules](docs/cli-errors.md)
+`-json-errors` additionally emits one JSON error record on writable stdout for flag, configuration, validation, or backend-selection failures before output begins. Stderr diagnostics and nonzero failure exits are retained. Once output is attempted, no startup error record is appended. After run metadata, simulation and cleanup failures emit their usual error record with `elapsed_ns` and available selection/CUDA statistics when stdout remains writable, regardless of this option. [CLI error records and option-scan rules](docs/cli-errors.md)
 
 For long runs, opt into scenario-count progress on stderr while keeping stdout as newline-delimited JSON:
 
