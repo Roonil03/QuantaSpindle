@@ -107,6 +107,20 @@ func main() {
 }
 ```
 
+## Local browser GUI (unreleased v0.1.4)
+
+From a checkout of the GUI branch, start the server with:
+
+```sh
+go run ./cmd/quantaspindle gui
+```
+
+With a binary built from this checkout, run `quantaspindle gui`. Open the printed `http://127.0.0.1:<port>` address in your browser. Keep the terminal open while using the GUI and press Ctrl+C there to shut it down. The executable embeds the interface. CPU runs need only the executable and a browser. Building from source also requires the Go toolchain listed above.
+
+For a single asset, enter the scenario count, steps, unsigned seed, initial price, annual drift and annual volatility. The form expresses drift and volatility as percentages. Each step spans 1/252 of a year. Choose **Auto** to use the existing routing policy, **CPU** for a CPU run, or **CUDA** to require the GPU. For CUDA, build the trusted native runner for your NVIDIA GPU and driver, then set `QS_CUDA_RUNNER` to its path before starting the GUI. [CUDA prerequisites and build instructions](docs/cuda.md#build-and-use)
+
+Run the simulation to see the backend that executed it, mean terminal return, mean realized volatility, and mean maximum drawdown across all completed scenarios. The terminal-return histogram plots up to 4,096 scenarios and displays the number plotted. Use **Cancel** to stop an active simulation.
+
 ## Results and limits
 
 - **Outputs:** final prices, simple returns, annualized sample volatility of step log returns, and maximum fractional drawdown on the sampled grid. Full paths are optional on CPU.
@@ -193,6 +207,7 @@ Each scenario reports final prices, simple returns, annualized sample volatility
 
 ## Documentation
 
+- [Local browser GUI](#local-browser-gui-unreleased-v014) covers launch, inputs, backend selection and results.
 - [CUDA startup and automatic selection](docs/cuda-startup.md) gives small-batch comparisons with v0.1.1 and CPU, including one-off calls and repeated requests.
 - [CUDA build and backend guide](docs/cuda.md): optional runner setup, supported inputs, sessions, replay, protocol, and timing definitions.
 - [CUDA optimization measurements](docs/cuda-performance.md): matched workloads, repeated trials, outcomes, and measurement limits for the follow-up.
