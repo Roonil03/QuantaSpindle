@@ -2,21 +2,61 @@
 
 `RunRangeWithState` is an opt-in Go API for aggregating independent scenario ranges without retaining the scenarios. It delivers through the existing ordered sink and returns `(RunSummary, *RunSummaryState, error)`. Existing `Run`, `RunRange` and `RunSummary` APIs keep their contracts. Their ordinary execution path performs no state serialization, configuration hashing or provenance allocation.
 
+This example stops on any failed run, even if it returns an accepted prefix. Save it as `main.go` in a separate directory with a Go module that depends on this repository, then run `go run .`. The same transport flow is checked by `go test . -run '^ExampleRunRangeWithState$'` from the repository root.
+
 ```go
-scope := "portfolio-job-42/cpu/go1.27.1/model-v3"
-summary, shard, runErr := quantaspindle.RunRangeWithState(
-    ctx, config, quantaspindle.CPU{}, startID, count, scope, sink,
+package main
+
+import (
+    "context"
+    "fmt"
+
+    qs "github.com/Roonil03/QuantaSpindle"
 )
-// Inspect runErr. A non-nil shard still represents its accepted prefix.
-payload, err := shard.MarshalBinary()
-// Transport payload to the coordinator using the application's own channel.
-var received quantaspindle.RunSummaryState
-err = received.UnmarshalBinary(payload)
-err = overall.Merge(&received)
-combined, err := overall.Summary()
+
+func main() {
+    config := qs.DefaultConfig()
+    config.Paths, config.Steps = 7, 1
+    config.Assets[0].Mu, config.Assets[0].Sigma = 0, 0
+    scope := "portfolio-job-42/cpu/go1.27.1/model-v3"
+
+    // The coordinator collects states from both workers.
+    overall, err := qs.NewRunSummaryState(config, (qs.CPU{}).Name(), scope)
+    if err != nil {
+        panic(err)
+    }
+    for _, bounds := range [][2]uint64{{0, 2}, {2, 5}} {
+        // Each worker runs its assigned range.
+        _, shard, runErr := qs.RunRangeWithState(
+            context.Background(), config, qs.CPU{}, bounds[0], bounds[1], scope, nil,
+        )
+        if runErr != nil {
+            panic(runErr)
+        }
+        payload, err := shard.MarshalBinary()
+        if err != nil {
+            panic(err)
+        }
+        // The coordinator receives these bytes through the application's own channel.
+        var received qs.RunSummaryState
+        if err := received.UnmarshalBinary(payload); err != nil {
+            panic(err)
+        }
+        if err := overall.Merge(&received); err != nil {
+            panic(err)
+        }
+    }
+    combined, err := overall.Summary()
+    if err != nil {
+        panic(err)
+    }
+    fmt.Println(combined.Scenarios, combined.MeanReturns) // 7 [0]
+}
 ```
 
-Initialize `overall` with `NewRunSummaryState(config, backendName, scope)`. The backend name is the actual producing session's `Name()`; for CPU, use `(quantaspindle.CPU{}).Name()`. An empty state is a merge identity with zero count, no ID intervals, and dimensioned zero means. Like `RunRange`, the run API requires a nonempty valid requested range. Pre-cancellation, startup failures and sinks that reject the first scenario can return empty states. Invalid dimensions, backend or scope may return nil; check the error and state before use. Session-close failure still returns all successfully accepted scenarios.
+`NewRunSummaryState(config, backendName, scope)` takes the producing session's `Name()`. For CPU, use `(qs.CPU{}).Name()`. An empty state is a merge identity with zero count, no ID intervals, and dimensioned zero means. Like `RunRange`, the run API requires a nonempty valid requested range.
+
+If a run fails, check the returned state before using it. Invalid dimensions, backend or scope can yield a nil state. A non-nil state covers exactly the scenarios accepted by the sink. It can be empty after cancellation, startup failure or rejection of the first scenario. An error while closing the session still leaves all accepted scenarios in the state. If you choose to merge a failed run's state, keep the error and use its accepted ID ranges to identify any work left to run.
 
 Each accepted scenario contributes its return, realized-volatility and drawdown metrics before those sums are rounded into means. Metrics are copied before the sink takes ownership of scenario slices and added only after the sink returns nil. Sink rejection excludes that scenario; cancellation after a successful sink call includes it. Backend batch failures retain the same delivered-prefix semantics as `RunRange`. The state never reconstructs sums by multiplying rounded per-shard means by counts.
 
