@@ -4,3 +4,6 @@
 *.go text eol=lf
 *.yml text eol=lf
 *.md text eol=lf
+internal/gui/static/*.min.css text eol=lf
+internal/gui/static/*.min.js text eol=lf
+internal/gui/static/terrain.svg text eol=lf

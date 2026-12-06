@@ -55,9 +55,57 @@ func TestRunEndpointRejectsInvalidRequests(t *testing.T) {
 			if response.Header().Get("Access-Control-Allow-Origin") != "" {
 				t.Fatal("response permits cross-origin access")
 			}
+			if got := response.Header().Get("Cache-Control"); got != "no-store" {
+				t.Fatalf("Cache-Control = %q, want no-store", got)
+			}
 			var result struct{ Error string }
 			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || result.Error == "" {
 				t.Fatalf("invalid JSON error: %s (%v)", response.Body, err)
+			}
+		})
+	}
+}
+
+func TestStaticAssetRevalidation(t *testing.T) {
+	const host = "127.0.0.1:8000"
+	handler := newHandler(host, nil)
+	for _, asset := range []struct {
+		path        string
+		contentType string
+		content     string
+	}{
+		{"/", "text/html; charset=utf-8", indexHTML},
+		{"/styles.css", "text/css; charset=utf-8", stylesCSS},
+		{"/app.js", "text/javascript; charset=utf-8", appJS},
+		{"/terrain.svg", "image/svg+xml", terrainSVG},
+		{"/favicon.svg", "image/svg+xml", faviconSVG},
+	} {
+		t.Run(asset.path, func(t *testing.T) {
+			request := func(method, etag string) *httptest.ResponseRecorder {
+				req := httptest.NewRequest(method, "http://"+host+asset.path, nil)
+				if etag != "" {
+					req.Header.Set("If-None-Match", etag)
+				}
+				response := httptest.NewRecorder()
+				handler.ServeHTTP(response, req)
+				if got := response.Header().Get("Cache-Control"); got != "private, no-cache" {
+					t.Errorf("Cache-Control = %q, want private, no-cache", got)
+				}
+				return response
+			}
+
+			response := request(http.MethodGet, `"old-asset"`)
+			etag := response.Header().Get("ETag")
+			if response.Code != http.StatusOK || etag == "" || response.Body.String() != asset.content || response.Header().Get("Content-Type") != asset.contentType {
+				t.Fatalf("initial GET returned %d, ETag %q, Content-Type %q, and %d bytes", response.Code, etag, response.Header().Get("Content-Type"), response.Body.Len())
+			}
+			cached := request(http.MethodGet, etag)
+			if cached.Code != http.StatusNotModified || cached.Header().Get("ETag") != etag || cached.Body.Len() != 0 {
+				t.Errorf("conditional GET returned %d, ETag %q, and %d bytes", cached.Code, cached.Header().Get("ETag"), cached.Body.Len())
+			}
+			head := request(http.MethodHead, "")
+			if head.Code != http.StatusOK || head.Header().Get("ETag") != etag || head.Header().Get("Content-Length") != response.Header().Get("Content-Length") || head.Body.Len() != 0 {
+				t.Errorf("HEAD returned %d, ETag %q, Content-Length %q, and %d bytes", head.Code, head.Header().Get("ETag"), head.Header().Get("Content-Length"), head.Body.Len())
 			}
 		})
 	}
@@ -166,7 +214,7 @@ func TestRunEndpointReleasesSlotAfterClientAbort(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "application/json" {
+	if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "application/json" || response.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("request after cancellation returned %s", response.Status)
 	}
 	if err := json.NewDecoder(response.Body).Decode(new(runResult)); err != nil {

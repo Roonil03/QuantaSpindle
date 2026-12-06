@@ -3,20 +3,15 @@ package gui
 
 import (
 	"context"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"mime"
 	"net"
 	"net/http"
 	"time"
 )
-
-//go:embed static
-var embeddedAssets embed.FS
 
 const maxRunBody = 8 << 10
 
@@ -62,8 +57,7 @@ func Serve(ctx context.Context, output io.Writer) error {
 }
 
 func newHandler(host string, run func(context.Context, runInput) (runResult, error)) http.Handler {
-	assets, _ := fs.Sub(embeddedAssets, "static")
-	static := http.FileServerFS(assets)
+	static := newStaticHandler()
 	active := make(chan struct{}, 1)
 	origin := "http://" + host
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
