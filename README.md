@@ -11,7 +11,7 @@ The CLI chooses CPU or CUDA before generating a run's output. It keeps the reque
 
 ## Install and run
 
-Use the official Go 1.27.1 toolchain or a later supported release. There are no external Go module dependencies. CPU-only builds need no CUDA, C compiler, logger, or database.
+Use the official Go 1.27.1 toolchain or a later supported release. Building the library and CLI, including the GUI, requires no external Go modules. CPU-only builds need no CUDA, C compiler, logger, or database.
 
 Install the tagged library in your Go module:
 
@@ -38,13 +38,13 @@ go build ./cmd/quantaspindle
 
 The first JSON record identifies the requested and selected backend. A CPU-only machine can use the same tagged CLI installation.
 
-CLI output is newline-delimited JSON. The first record contains configuration and toolchain provenance. Scenario records follow in ID order, then a summary. `-summary-only` omits individual records. A failed run emits an error, returns a nonzero exit status, and may already have delivered a prefix. It never emits a successful final summary after failure. `-timeout 30s` bounds the run. Interrupting the process cancels work.
+CLI output is newline-delimited JSON. The first record contains configuration and toolchain provenance. Scenario records follow in ID order, then a summary. `-summary-only` omits individual records. Simulation or cleanup failures after run metadata emit an error record when stdout remains writable and never emit a successful final summary. A failed run returns a nonzero exit status and may already have delivered a prefix. Output failures can leave incomplete records or occur while flushing a summary, so check the exit status as well as the final record. `-timeout 30s` bounds the run. Interrupting the process cancels work.
 
 `-config path.json` loads a strict JSON object over explicit defaults. Unknown fields, extra JSON values, and invalid parameters return errors. Explicit flags override matching config values. `-store-paths` requests asset-major paths including the initial price. Use the Go API for custom models, sinks, portfolio holdings, and risk/impact summaries.
 
 `-h` and `--help` print usage and exit successfully. Unknown flags and invalid inputs exit nonzero.
 
-`-json-errors` additionally emits one JSON error record on stdout for flag, configuration, validation, or backend-selection failures before metadata. Stderr diagnostics and nonzero failure exits are retained. Failures after metadata include `elapsed_ns` and the available selection/CUDA statistics in their existing error record, without a duplicate startup record or a successful summary. [CLI error records and option-scan rules](docs/cli-errors.md)
+`-json-errors` additionally emits one JSON error record on writable stdout for flag, configuration, validation, or backend-selection failures before output begins. Stderr diagnostics and nonzero failure exits are retained. Once output is attempted, no startup error record is appended. After run metadata, simulation and cleanup failures emit their usual error record with `elapsed_ns` and available selection/CUDA statistics when stdout remains writable, regardless of this option. [CLI error records and option-scan rules](docs/cli-errors.md)
 
 For long runs, opt into scenario-count progress on stderr while keeping stdout as newline-delimited JSON:
 
@@ -52,7 +52,7 @@ For long runs, opt into scenario-count progress on stderr while keeping stdout a
 go run ./cmd/quantaspindle -paths 10000 -summary-only -progress-every 3000
 ```
 
-This reports `quantaspindle: progress delivered=3000`, then 6000, 9000, and 10000. Counts reflect scenarios successfully accepted by the output sink, including scenarios omitted by `-summary-only`; stdout is buffered. Reports can arrive in bursts after a concurrent wave finishes. The final count appears only if it differs from the last report, including on cancellation or failure, and does not imply successful completion. Only a JSON `summary` record indicates a successful run. `-progress-every 0` disables progress (the default); negative intervals are rejected.
+This reports `quantaspindle: progress delivered=3000`, then 6000, 9000, and 10000. Counts reflect scenarios successfully accepted by the output sink, including scenarios omitted by `-summary-only`. Stdout is buffered. Reports can arrive in bursts after a concurrent wave finishes. The final count appears only if it differs from the last report, including on cancellation or failure, and does not imply successful completion. Check for a JSON `summary` record and a zero exit status to confirm success. `-progress-every 0` disables progress (the default). Negative intervals are rejected.
 
 To inspect the resolved configuration without running a simulation:
 
@@ -68,7 +68,7 @@ To preview automatic selection on this host, use `-select-only -backend auto`:
 go run ./cmd/quantaspindle -select-only -backend auto -paths 262144 -steps 252
 ```
 
-This emits exactly one `type:selection` record containing the requested config, selected backend, decision, effective `execution_config`, and the same build/host identity as run metadata. It closes opened resources before reporting success and generates no remaining scenarios or run summary. Unlike `-validate-only`, an eligible preview starts a trusted local CUDA runner and executes up to one full batch as a probe, then discards those results. A large batch can therefore incur significant work. A subsequent run makes a fresh selection; preview does not reserve a device or guarantee future availability. Probe or shutdown failures exit nonzero without a successful selection record; `-json-errors` can encode those startup errors. `-select-only` requires `auto`, rejects ranges, and cannot be combined with `-validate-only`.
+This emits exactly one `type:selection` record containing the requested config, selected backend, decision, effective `execution_config`, and the same build/host identity as run metadata. It closes opened resources before reporting success and generates no remaining scenarios or run summary. Unlike `-validate-only`, an eligible preview starts a trusted local CUDA runner and executes up to one full batch as a probe, then discards those results. A large batch can therefore incur significant work. A subsequent run makes a fresh selection. Preview does not reserve a device or guarantee future availability. Classified CUDA unavailability falls back to CPU and can produce a successful preview. Fatal probe errors, including protocol, execution, cancellation and deadline failures, exit nonzero without a successful selection record. A later shutdown failure also prevents that success record. `-json-errors` can encode these startup errors when stdout remains writable. `-select-only` requires `auto`, rejects ranges, and cannot be combined with `-validate-only`.
 
 For a manual restart after retaining IDs 0 through 399999 from a CPU run, generate just the remaining IDs with the same configuration, seed, backend, and toolchain:
 
@@ -82,7 +82,7 @@ Explicit CUDA ranges support the same single-asset GBM model as full CUDA runs a
 
 Explicit ranges add `"range":{"start_id":400000,"count":600000}` to metadata and the final summary record. The summary also includes `"scope":"range"`; its scenario count and means cover only the selected range. Without either range flag, the output schema and full-run behavior stay unchanged. Range storage validation uses the selected count and accounts for a partial final batch, while retaining the configured total ID space. `-validate-only` performs the same range checks and includes the requested range in its sole validation record. Progress and error `completed` counts measure scenarios delivered in this invocation, starting from zero, rather than absolute IDs.
 
-To combine per-range aggregate means, weight each mean by its range's delivered scenario count, then divide by the total delivered count. Other aggregate statistics may require additional information; simply averaging aggregate values is not a general merge procedure. The Go API exposes `Config.ValidateRange(startID, count)` and `RunRange(ctx, cfg, backend, startID, count, sink)` for the same absolute-ID selection and range-scoped summary.
+To combine per-range aggregate means, weight each mean by its range's delivered scenario count, then divide by the total delivered count. Other aggregate statistics may require additional information. Simply averaging aggregate values is not a general merge procedure. The Go API exposes `Config.ValidateRange(startID, count)` and `RunRange(ctx, cfg, backend, startID, count, sink)` for the same absolute-ID selection and range-scoped summary. For mergeable range means without retaining scenarios, use [`RunRangeWithState`](docs/range-summary-state.md). Its state records accepted IDs and rejects incompatible or overlapping merges.
 
 ```go
 package main
@@ -109,11 +109,11 @@ func main() {
 
 ## Local browser GUI (unreleased v0.1.4)
 
-![QuantaSpindle GUI with the Running indicator and Cancel button visible beside the terminal-return histogram](docs/images/gui-running.png)
+![A CPU simulation is running with Cancel available. Beside the settings, the histogram and risk measures show the last completed simulation.](docs/images/gui-running.webp)
 
 The CPU is generating 500,000 scenarios. The metrics and histogram show the previous completed run of 10,000 scenarios, with 4,096 plotted.
 
-From a checkout of the GUI branch, start the server with:
+The GUI is available from the `main` branch ahead of the v0.1.4 release. From a checkout of `main`, start the server with:
 
 ```sh
 go run ./cmd/quantaspindle gui
@@ -123,14 +123,21 @@ With a binary built from this checkout, run `quantaspindle gui`. Open the printe
 
 For a single asset, enter the scenario count, steps, unsigned seed, initial price, annual drift and annual volatility. The form expresses drift and volatility as percentages. Each step spans 1/252 of a year. Choose **Auto** to use the existing routing policy, **CPU** for a CPU run, or **CUDA** to require the GPU. For CUDA, build the trusted native runner for your NVIDIA GPU and driver, then set `QS_CUDA_RUNNER` to its path before starting the GUI. [CUDA prerequisites and build instructions](docs/cuda.md#build-and-use)
 
-Run the simulation to see the backend that executed it, mean terminal return, mean realized volatility, and mean maximum drawdown across all completed scenarios. The terminal-return histogram plots up to 4,096 scenarios and displays the number plotted. Use **Cancel** to stop an active simulation.
+- **Configure a run.** The time horizon follows the number of steps. Use the same seed, backend, and toolchain when replaying a simulation.
+- **Read the distribution.** The histogram shows terminal returns for up to 4,096 scenarios. Open **View bin counts** for the exact count in each interval. The three means below the plot use every completed scenario.
+- **Compare runs.** The results identify the backend, scenario count, steps, and seed of the last successful run. Those results stay visible when you change an input, start another run, or cancel it.
+- **Stop or retry.** Select **Cancel** during a run. After cancellation or an error, adjust the configuration and select **Run simulation** again.
+
+The wireframe terrain beside the title is decorative. Its projected grid suits a simulation tool while keeping the histogram reserved for measured returns. The illustration stays still when the browser requests reduced motion.
+
+**For GUI contributors.** Edit the HTML, CSS and JavaScript in `internal/gui/static`. From the repository root, run `go generate ./internal/gui` to rebuild the minified assets and the terrain SVG. Run `go -C internal/gui/assetgen run . -check` to check that the generated files match their sources. The generator uses a separate Go module. The application embeds its assets and uses system fonts, so opening the console requires no internet connection. [ln line-art renderer](https://github.com/fogleman/ln)
 
 ## Results and limits
 
 - **Outputs:** final prices, simple returns, annualized sample volatility of step log returns, and maximum fractional drawdown on the sampled grid. Full paths are optional on CPU.
 - **CPU:** single-asset and correlated multiasset GBM, optional discrete Markov regimes, and scenario streams unaffected by worker count or batch partition.
 - **CUDA:** actual FP64 kernels for one asset with fixed drift and volatility. No supplied correlation, regimes, or stored paths. An explicit CUDA selection never falls back to CPU.
-- **Performance:** a prepared GPU reduced measured request latency at 4,096 and 16,384 scenarios, while CPU was faster when GPU setup was spread across only six requests. Cold automatic calls chose CPU at those sizes and CUDA at 524,288. [Startup methodology and limits](docs/cuda-startup.md) and the separately scoped [v0.1.1 measurements](docs/cuda-performance.md) record the complete timings.
+- **Performance:** measured CUDA advantages depend on workload and whether setup is included. See [historical CUDA measurements](#historical-cuda-measurements).
 - **Interpretation:** presets are illustrative and uncalibrated. Scenarios follow caller assumptions; they are not forecasts. VaR/expected shortfall are finite-sample estimates, and the impact overlay is model dependent.
 - **Scope:** no jumps, volatility clustering, market-data loading, dividends, financing, or transaction matching. No FPGA execution, supported board, vendor emulation, or measured FPGA result.
 - **Replay:** scoped to the same implementation, backend, and toolchain; CUDA additionally requires the same runner build and device. CPU and CUDA use different generators and are compared statistically.
@@ -189,13 +196,9 @@ go run ./cmd/qsbench -backend cpu
 
 The race detector needs cgo and a supported C compiler. It covers Go concurrency, not GPU memory accesses. Conditional hardware tests skip without `QS_CUDA_RUNNER`; setting it makes device failures fail the tests. Analytical GBM moments, empirical innovation correlations, replay, regimes, cancellation, backend validation, risk, impact, and native protocol errors have synthetic tests.
 
-### v0.1.2 automatic selection
+### Historical CUDA measurements
 
-Five trials on a shared RTX 3060/i9-11900H laptop found automatic CUDA calls on a prepared service faster than the fastest tested CPU at 4,096 and 16,384 scenarios (median 2.67/10.44 ms versus 6.54/26.75 ms), but CPU won when preparation and shutdown were charged across six requests. Cold automatic calls chose CPU at those sizes and CUDA at 524,288 (417.57 ms versus CPU's 810.01 ms). Cold CUDA ranges overlapped v0.1.1, so no cold improvement is established; these samples do not establish statistical significance or a general crossover. The [startup report](docs/cuda-startup.md) records the single-asset FP64 experiment, timing boundaries and reproduction details for [source `2db2704`](https://github.com/Roonil03/QuantaSpindle/commit/2db27040b08b6094766196bf0d93b99e2114093b), with [380 published latency samples](https://github.com/Roonil03/QuantaSpindle/pull/10#issuecomment-6891525836).
-
-### v0.1.1 full-run latency
-
-In a separate five-trial, single-asset FP64 experiment on the same shared laptop, complete v0.1.1 CUDA `Run` medians at 262,144/524,288 scenarios were 381.30/505.46 ms versus the fastest tested CPU's 509.16/980.90 ms, including CUDA startup and shutdown; CPU won smaller cases. The 262,144-scenario ranges overlapped, and these samples do not establish statistical significance, a general crossover or dedicated-GPU performance. The [performance report](docs/cuda-performance.md) records source identities, controls, timing boundaries and the historical v0.1.0 comparison; raw trials are in the [v0.1.1 release assets](https://github.com/Roonil03/QuantaSpindle/releases/tag/v0.1.1). Earlier CPU scaling, single-batch and PGO results remain separately scoped in [validation](docs/validation.md).
+Five-trial single-asset FP64 experiments on a shared RTX 3060 Laptop GPU/i9-11900H laptop found lower prepared-service latency at 4,096 and 16,384 scenarios, but CPU won when preparation and shutdown were spread across six requests. Complete cold CUDA runs had lower medians than the fastest tested CPU at larger measured sizes, including startup and shutdown. Some timing ranges overlapped, and these samples do not establish statistical significance or a general crossover. See the [v0.1.2 startup report](docs/cuda-startup.md) and its [380 timing samples](https://github.com/Roonil03/QuantaSpindle/pull/10#issuecomment-6891525836), plus the separately scoped [v0.1.1 performance report](docs/cuda-performance.md) and [raw release data](https://github.com/Roonil03/QuantaSpindle/releases/download/v0.1.1/measure.jsonl). Earlier CPU scaling, single-batch and PGO results remain separately scoped in [validation](docs/validation.md).
 
 ## Model contracts
 
@@ -206,6 +209,8 @@ Each interval uses `S_next = S * exp((mu - sigma*sigma/2)*dt + sigma*sqrt(dt)*z)
 Each scenario reports final prices, simple returns, annualized sample volatility of step log returns, and maximum fractional drawdown on the sampled grid. One interval has zero sample volatility. Intrastep price extrema are not observed. Jumps, volatility clustering, calibration, dividends, financing, transaction matching, and market data loading are outside this release. Prices stay positive in the model; numerical overflow or underflow returns an error.
 
 `RiskFromReturns` and `RiskFromLosses` compute exact empirical VaR and expected shortfall from observations retained by the caller. VaR uses the nearest rank `ceil(confidence*N)`. Expected shortfall averages the worst `ceil((1-confidence)*N)` losses, with at least one observation and documented near-integer rounding. Negative risk values are preserved for all-gain samples. These finite-sample estimates are not regulatory capital calculations.
+
+For bounded-memory approximate empirical VaR and expected shortfall, [`LossHistogram`](docs/tail-risk.md) returns deterministic discretization intervals on a fixed loss grid. These intervals do not measure population uncertainty.
 
 `SquareRootImpact` is an optional execution overlay. It reports volume, spread, signed order size, daily-volume participation, temporary and permanent impact fractions, execution price, post-trade mid, and cash cost. Its coefficients and liquidity inputs are caller supplied. All impact estimates are model dependent. The overlay does not change simulated paths automatically.
 

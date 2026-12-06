@@ -1,6 +1,6 @@
 # Release procedure
 
-The repository is public. v0.1.0 is the initial immutable release; v0.1.1 adds per-run CUDA reuse; v0.1.2 adds automatic selection and application-owned prepared CUDA. Never move, reuse, or overwrite a published tag. A GitHub release-note edit does not change tagged Go module contents.
+The repository is public. The [changelog](../CHANGELOG.md) lists released features and identifies unreleased changes. Never move, reuse, or overwrite a published tag. A GitHub release-note edit does not change tagged Go module contents.
 
 ## Prepare a reviewable version
 
@@ -25,7 +25,7 @@ The Go module has no external Go dependencies. Preserve the canonical GPL versio
 
 ## Publish and verify
 
-Choose a new semantic version that has not already been published. After checks and review pass, commit the release changes, create that version's tag on the reviewed commit, push it, and create a matching GitHub release. Never tag incomplete work to fill a checklist. Keep `v0.1.0` at `3ffad625663d2ec24a54de6aabc41252491c9210`, `v0.1.1` at `ed503e730f6740315d32add48c087d60414479d1`, and `v0.1.2` at `40d0e07d25b337b092b932ab24632915c661bb85`.
+Choose a new semantic version that has not already been published. After checks and review pass, commit the release changes, create that version's tag on the reviewed commit, push it, and create a matching GitHub release. Never tag incomplete work to fill a checklist. Keep `v0.1.0` at `3ffad625663d2ec24a54de6aabc41252491c9210`, `v0.1.1` at `ed503e730f6740315d32add48c087d60414479d1`, `v0.1.2` at `40d0e07d25b337b092b932ab24632915c661bb85`, and `v0.1.3` at dereferenced commit `42c0bc2275117665866a3144cc5df977f6c51a70`.
 
 Verify without credentials from a clean consumer using the public Go proxy and an isolated module cache. Replace `vX.Y.Z` below with the target version. Clear private-module bypass settings for this public module:
 

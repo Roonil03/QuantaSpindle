@@ -8,7 +8,7 @@ The CLI returns a nonzero exit status on failure and prints diagnostics to stder
 go run ./cmd/quantaspindle -json-errors -paths 0
 ```
 
-Stdout then contains exactly one newline-terminated record:
+If stdout remains writable, it contains exactly one newline-terminated record:
 
 ```json
 {"error":"paths must be in [1,1000000000]","type":"error"}
@@ -30,13 +30,15 @@ For example, `-unknown -json-errors` produces a JSON startup error, while `-- -j
 
 ## Failures after metadata
 
-A failed run emits its existing `type:error` record exactly once, whether or not `-json-errors` is enabled. The record retains `error` and `completed`, and includes:
+A simulation or cleanup failure after metadata emits its existing `type:error` record exactly once if stdout remains writable, whether or not `-json-errors` is enabled. The record retains `error` and `completed`, and includes:
 
 - `elapsed_ns`: nonnegative wall-clock nanoseconds measured with the same boundaries as a successful summary, including selection, execution, and resource cleanup.
 - `selection`: the same automatic-selection decision recorded in metadata, when automatic selection was used.
 - `cuda`: the same CUDA statistics available to a successful summary, when a CUDA backend was selected. Successful batch/scenario counts and batch timing totals exclude failed batches. `SessionLifetime` includes the owned process lifetime through cleanup, including failed work and idle time.
 
-CPU errors do not claim CUDA statistics. The completed count is the number of scenarios accepted by the output sink in this invocation, including when `-summary-only` omits their records. A failed run can contain a delivered prefix, and it never emits a successful summary.
+CPU errors do not claim CUDA statistics. The completed count is the number of scenarios accepted by the output sink in this invocation, including when `-summary-only` omits their records. A simulation or cleanup failure can leave a delivered prefix and never emits a successful summary.
+
+A stdout write or flush failure can leave a partial or missing record, including the startup error requested by `-json-errors`. Once output has been attempted, the CLI does not append a startup error. Accepted scenarios may still be buffered, so their count does not guarantee delivery to the consumer. A final flush can fail after summary output has been attempted. Check the process exit status as well as the JSON records before treating the command as successful.
 
 For example, this valid configuration overflows numerically during a CPU run, after metadata:
 
