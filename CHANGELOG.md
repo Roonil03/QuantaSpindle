@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased v0.1.4
+
+- Launch an embedded single-asset simulation form with `quantaspindle gui`. The server listens on IPv4 loopback and prints the URL for your browser.
+- Run or cancel an Auto, CPU or CUDA simulation, see the actual backend and full-run mean metrics, and inspect a bounded terminal-return histogram with its plotted scenario count.
+
 ## v0.1.3 - 2026-11-30
 
 ### Simulation and replay

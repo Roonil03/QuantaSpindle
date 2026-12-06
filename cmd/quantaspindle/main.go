@@ -20,6 +20,7 @@ import (
 	qs "github.com/Roonil03/QuantaSpindle"
 	"github.com/Roonil03/QuantaSpindle/cuda"
 	"github.com/Roonil03/QuantaSpindle/hybrid"
+	"github.com/Roonil03/QuantaSpindle/internal/gui"
 )
 
 type scenarioRange struct {
@@ -37,9 +38,17 @@ func main() {
 }
 
 func execute(ctx context.Context, args []string, output, diagnostic io.Writer) (resultErr error) {
+	if len(args) > 0 && args[0] == "gui" {
+		return executeGUI(ctx, args[1:], output, diagnostic)
+	}
 	cfg := qs.DefaultConfig()
 	fs := flag.NewFlagSet("quantaspindle", flag.ContinueOnError)
 	fs.SetOutput(diagnostic)
+	fs.Usage = func() {
+		fmt.Fprintln(diagnostic, "Usage of quantaspindle:")
+		fs.PrintDefaults()
+		fmt.Fprintln(diagnostic, "\n  quantaspindle gui   Start the local browser interface")
+	}
 	configPath := fs.String("config", "", "strict JSON Config file; flags override explicitly supplied fields")
 	backendName := fs.String("backend", "auto", "auto, cpu or cuda; explicit modes pin the backend")
 	runner := fs.String("cuda-runner", "", "path to the trusted native CUDA executable")
@@ -323,6 +332,22 @@ func execute(ctx context.Context, args []string, output, diagnostic io.Writer) (
 		return err
 	}
 	return writer.Flush()
+}
+
+func executeGUI(ctx context.Context, args []string, output, diagnostic io.Writer) error {
+	fs := flag.NewFlagSet("quantaspindle gui", flag.ContinueOnError)
+	fs.SetOutput(diagnostic)
+	fs.Usage = func() {
+		fmt.Fprintln(diagnostic, "Usage: quantaspindle gui")
+		fmt.Fprintln(diagnostic, "Print a local URL and serve the browser interface until interrupted.")
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return fmt.Errorf("unexpected gui arguments: %v", fs.Args())
+	}
+	return gui.Serve(ctx, output)
 }
 
 func buildVersion() string {
