@@ -11,7 +11,7 @@ The CLI chooses CPU or CUDA before generating a run's output. It keeps the reque
 
 ## Install and run
 
-Use the official Go 1.27.1 toolchain or a later supported release. There are no external Go module dependencies. CPU-only builds need no CUDA, C compiler, logger, or database.
+Use the official Go 1.27.1 toolchain or a later supported release. Building the library and CLI, including the GUI, requires no external Go modules. CPU-only builds need no CUDA, C compiler, logger, or database.
 
 Install the tagged library in your Go module:
 
@@ -113,7 +113,7 @@ func main() {
 
 The CPU is generating 500,000 scenarios. The metrics and histogram show the previous completed run of 10,000 scenarios, with 4,096 plotted.
 
-From a checkout of the GUI branch, start the server with:
+The GUI is available from the `main` branch ahead of the v0.1.4 release. From a checkout of `main`, start the server with:
 
 ```sh
 go run ./cmd/quantaspindle gui
@@ -130,7 +130,7 @@ For a single asset, enter the scenario count, steps, unsigned seed, initial pric
 
 The wireframe terrain beside the title is decorative. Its projected grid suits a simulation tool while keeping the histogram reserved for measured returns. The illustration stays still when the browser requests reduced motion.
 
-**For GUI contributors.** Edit the HTML, CSS and JavaScript in `internal/gui/static`. From the GUI checkout, run `go generate ./internal/gui` to rebuild the minified assets and the terrain SVG. Run `go -C internal/gui/assetgen run . -check` to check that the generated files match their sources. The generator uses a separate Go module. The application embeds its assets and uses system fonts, so opening the console requires no internet connection. [ln line-art renderer](https://github.com/fogleman/ln)
+**For GUI contributors.** Edit the HTML, CSS and JavaScript in `internal/gui/static`. From the repository root, run `go generate ./internal/gui` to rebuild the minified assets and the terrain SVG. Run `go -C internal/gui/assetgen run . -check` to check that the generated files match their sources. The generator uses a separate Go module. The application embeds its assets and uses system fonts, so opening the console requires no internet connection. [ln line-art renderer](https://github.com/fogleman/ln)
 
 ## Results and limits
 
