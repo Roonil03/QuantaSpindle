@@ -109,7 +109,7 @@ func main() {
 
 ## Local browser GUI (unreleased v0.1.4)
 
-![QuantaSpindle GUI with the Running indicator and Cancel button visible beside the terminal-return histogram](docs/images/gui-running.png)
+![A CPU simulation is running with Cancel available. Beside the settings, the histogram and risk measures show the last completed simulation.](docs/images/gui-running.webp)
 
 The CPU is generating 500,000 scenarios. The metrics and histogram show the previous completed run of 10,000 scenarios, with 4,096 plotted.
 
@@ -123,7 +123,14 @@ With a binary built from this checkout, run `quantaspindle gui`. Open the printe
 
 For a single asset, enter the scenario count, steps, unsigned seed, initial price, annual drift and annual volatility. The form expresses drift and volatility as percentages. Each step spans 1/252 of a year. Choose **Auto** to use the existing routing policy, **CPU** for a CPU run, or **CUDA** to require the GPU. For CUDA, build the trusted native runner for your NVIDIA GPU and driver, then set `QS_CUDA_RUNNER` to its path before starting the GUI. [CUDA prerequisites and build instructions](docs/cuda.md#build-and-use)
 
-Run the simulation to see the backend that executed it, mean terminal return, mean realized volatility, and mean maximum drawdown across all completed scenarios. The terminal-return histogram plots up to 4,096 scenarios and displays the number plotted. Use **Cancel** to stop an active simulation.
+- **Configure a run.** The time horizon follows the number of steps. Use the same seed, backend, and toolchain when replaying a simulation.
+- **Read the distribution.** The histogram shows terminal returns for up to 4,096 scenarios. Open **View bin counts** for the exact count in each interval. The three means below the plot use every completed scenario.
+- **Compare runs.** The results identify the backend, scenario count, steps, and seed of the last successful run. Those results stay visible when you change an input, start another run, or cancel it.
+- **Stop or retry.** Select **Cancel** during a run. After cancellation or an error, adjust the configuration and select **Run simulation** again.
+
+The wireframe terrain beside the title is decorative. Its projected grid suits a simulation tool while keeping the histogram reserved for measured returns. The illustration stays still when the browser requests reduced motion.
+
+**For GUI contributors.** Edit the HTML, CSS and JavaScript in `internal/gui/static`. From the GUI checkout, run `go generate ./internal/gui` to rebuild the minified assets and the terrain SVG. Run `go -C internal/gui/assetgen run . -check` to check that the generated files match their sources. The generator uses a separate Go module. The application embeds its assets and uses system fonts, so opening the console requires no internet connection. [ln line-art renderer](https://github.com/fogleman/ln)
 
 ## Results and limits
 

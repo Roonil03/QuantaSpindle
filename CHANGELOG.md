@@ -4,6 +4,7 @@
 
 - Launch an embedded single-asset simulation form with `quantaspindle gui`. The server listens on IPv4 loopback and prints the URL for your browser.
 - Run or cancel an Auto, CPU or CUDA simulation, see the actual backend and full-run mean metrics, and inspect a bounded terminal-return histogram with its plotted scenario count.
+- Read the histogram as a chart or a table of bin counts. The redesigned console keeps the last completed results and their run settings visible while inputs change or the next simulation runs.
 
 ## v0.1.3 - 2026-11-30
 
