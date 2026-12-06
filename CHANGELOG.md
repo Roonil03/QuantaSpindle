@@ -1,10 +1,22 @@
 # Changelog
 
-## Unreleased v0.1.4
+## v0.1.4 - 2026-12-06
 
-- Launch an embedded single-asset simulation form with `quantaspindle gui`. The server listens on IPv4 loopback and prints the URL for your browser.
-- Run or cancel an Auto, CPU or CUDA simulation, see the actual backend and full-run mean metrics, and inspect a bounded terminal-return histogram with its plotted scenario count.
-- Read the histogram as a chart or a table of bin counts. The redesigned console keeps the last completed results and their run settings visible while inputs change or the next simulation runs.
+### Local browser GUI
+
+Install the CLI and start a local simulation in your browser.
+
+```sh
+go install github.com/Roonil03/QuantaSpindle/cmd/quantaspindle@v0.1.4
+quantaspindle gui
+```
+
+- Open the loopback URL printed in the terminal. The executable embeds the interface, and CPU runs work offline. CUDA uses the optional native runner configured through `QS_CUDA_RUNNER`.
+- Set the scenario count, steps, seed, initial price, drift and volatility for a single asset. Choose Auto, CPU or CUDA, and cancel an active run from the form.
+- Inspect the terminal-return histogram or its keyboard-accessible bin table. The histogram samples up to 4,096 scenarios. Mean terminal return, realized volatility and maximum drawdown use the full run.
+- The console keeps the last completed results, backend and run settings visible while you edit inputs, run again, or recover from a cancellation or error. The responsive layout supports narrow screens and reduced motion.
+
+[GUI guide and running screenshot](https://github.com/Roonil03/QuantaSpindle/blob/v0.1.4/README.md#local-browser-gui) · [Release validation](https://github.com/Roonil03/QuantaSpindle/blob/v0.1.4/docs/validation.md)
 
 ## v0.1.3 - 2026-11-30
 

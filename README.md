@@ -3,7 +3,7 @@
 ![License: GPL version 3](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Go version](https://img.shields.io/badge/Go-1.27.1-00ADD8)
 [![Checks](https://github.com/Roonil03/QuantaSpindle/actions/workflows/checks.yml/badge.svg)](https://github.com/Roonil03/QuantaSpindle/actions/workflows/checks.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/Roonil03/QuantaSpindle.svg)](https://pkg.go.dev/github.com/Roonil03/QuantaSpindle@v0.1.3)
+[![Go Reference](https://pkg.go.dev/badge/github.com/Roonil03/QuantaSpindle.svg)](https://pkg.go.dev/github.com/Roonil03/QuantaSpindle@v0.1.4)
 
 QuantaSpindle is a Go library and CLI for reproducible synthetic financial market scenarios. It provides bounded CPU simulation and an optional native CUDA backend, with ordered results, cancellation, and explicit model assumptions.
 
@@ -16,13 +16,13 @@ Use the official Go 1.27.1 toolchain or a later supported release. Building the 
 Install the tagged library in your Go module:
 
 ```sh
-go get github.com/Roonil03/QuantaSpindle@v0.1.3
+go get github.com/Roonil03/QuantaSpindle@v0.1.4
 ```
 
 Install and run the CLI:
 
 ```sh
-go install github.com/Roonil03/QuantaSpindle/cmd/quantaspindle@v0.1.3
+go install github.com/Roonil03/QuantaSpindle/cmd/quantaspindle@v0.1.4
 quantaspindle -paths 10000 -steps 252 -seed 42 -workers 4 -batch 128 -summary-only
 ```
 
@@ -107,19 +107,19 @@ func main() {
 }
 ```
 
-## Local browser GUI (unreleased v0.1.4)
+## Local browser GUI
 
 ![A CPU simulation is running with Cancel available. Beside the settings, the histogram and risk measures show the last completed simulation.](docs/images/gui-running.webp)
 
 The CPU is generating 500,000 scenarios. The metrics and histogram show the previous completed run of 10,000 scenarios, with 4,096 plotted.
 
-The GUI is available from the `main` branch ahead of the v0.1.4 release. From a checkout of `main`, start the server with:
+After installing the v0.1.4 CLI, start the GUI with this command.
 
 ```sh
-go run ./cmd/quantaspindle gui
+quantaspindle gui
 ```
 
-With a binary built from this checkout, run `quantaspindle gui`. Open the printed `http://127.0.0.1:<port>` address in your browser. Keep the terminal open while using the GUI and press Ctrl+C there to shut it down. The executable embeds the interface. CPU runs need only the executable and a browser. Building from source also requires the Go toolchain listed above.
+Open the printed `http://127.0.0.1:<port>` address in your browser. Keep the terminal open while using the GUI and press Ctrl+C there to shut it down. The executable embeds the interface. CPU runs need only the executable and a browser. From a source checkout, use `go run ./cmd/quantaspindle gui`.
 
 For a single asset, enter the scenario count, steps, unsigned seed, initial price, annual drift and annual volatility. The form expresses drift and volatility as percentages. Each step spans 1/252 of a year. Choose **Auto** to use the existing routing policy, **CPU** for a CPU run, or **CUDA** to require the GPU. For CUDA, build the trusted native runner for your NVIDIA GPU and driver, then set `QS_CUDA_RUNNER` to its path before starting the GUI. [CUDA prerequisites and build instructions](docs/cuda.md#build-and-use)
 
@@ -216,7 +216,7 @@ For bounded-memory approximate empirical VaR and expected shortfall, [`LossHisto
 
 ## Documentation
 
-- [Local browser GUI](#local-browser-gui-unreleased-v014) covers launch, inputs, backend selection and results.
+- [Local browser GUI](#local-browser-gui) covers launch, inputs, backend selection and results.
 - [CUDA startup and automatic selection](docs/cuda-startup.md) gives small-batch comparisons with v0.1.1 and CPU, including one-off calls and repeated requests.
 - [CUDA build and backend guide](docs/cuda.md): optional runner setup, supported inputs, sessions, replay, protocol, and timing definitions.
 - [CUDA optimization measurements](docs/cuda-performance.md): matched workloads, repeated trials, outcomes, and measurement limits for the follow-up.

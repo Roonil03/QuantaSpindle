@@ -7,6 +7,12 @@
 - **v0.1.1 follow-up:** per-run CUDA process/device reuse and its matched measurements are recorded in [CUDA performance](cuda-performance.md). Follow-up CI and rebuilt-device checks are recorded below, separately from the original release checks.
 - **Publication:** v0.1.0 remains at its original tag. A later documentation edit or GitHub release-note follow-up does not change its source, checksum, or behavior.
 
+## v0.1.4 release checks on 2026-12-06
+
+- The GUI implementation on [`5be139a`](https://github.com/Roonil03/QuantaSpindle/commit/5be139adbc237cb5313199016068a90a4ed4e953) passed Linux CI, including the generated-asset check, vet, the Go suite, the race detector, and benchmark smoke tests. [CI run](https://github.com/Roonil03/QuantaSpindle/actions/runs/47659880428)
+- On Windows amd64 with Go 1.27.1, the release check rebuilt the native runner from that source with Visual Studio 2022 and nvcc 13.2.51 for `sm_86`. With `QS_CUDA_RUNNER` pointing to that build, `go test -count=1 -timeout=150s ./...` passed on an RTX 3060 Laptop GPU with driver 621.24. `go vet ./...` and `go -C internal/gui/assetgen run . -check` also passed.
+- In Chrome, the GUI and CLI produced identical mean return, realized volatility and maximum drawdown for 10,000 CPU scenarios, 252 steps and seed 1. The histogram plotted 4,096 scenarios and its bin table matched the returned counts. Explicit CUDA, automatic CPU selection, cancellation, recovery after a numerical error, mobile layout and reduced motion also passed.
+
 ## v0.1.3 release checks on 2026-11-30
 
 The Windows amd64 Go 1.27.1 suite (`go test -count=1 -timeout=120s ./...`) and `go vet ./...` passed on implementation commit [`9193efe`](https://github.com/Roonil03/QuantaSpindle/commit/9193efee2a8f6baa3d1d3a85264899b05f87acd5). The suite used `QS_CUDA_RUNNER` with a fresh native build on the NVIDIA GeForce RTX 3060 Laptop GPU, driver 621.24. The runner was built with nvcc 13.2.51, Visual Studio 2022, `sm_86`, `-O3 --fmad=false` and static CUDA runtime linkage.

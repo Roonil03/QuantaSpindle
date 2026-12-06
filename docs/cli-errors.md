@@ -1,6 +1,6 @@
 # CLI error records
 
-This document covers the simulation command. The [browser GUI](../README.md#local-browser-gui-unreleased-v014) displays validation and run errors in the page.
+This document covers the simulation command. The [browser GUI](../README.md#local-browser-gui) displays validation and run errors in the page.
 
 The CLI returns a nonzero exit status on failure and prints diagnostics to stderr. By default, errors before run metadata leave stdout empty. To consume those failures as JSON, opt in from a current checkout:
 
