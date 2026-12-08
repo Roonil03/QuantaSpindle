@@ -65,7 +65,7 @@ Each row uses 262,144 terminal hedge errors and 2,622 outcomes for the 99% expec
 
 Within a model and schedule, the same stock trades produce the same turnover at every fee rate. The mean terminal error falls by the mean terminal fee, leaving a larger mean loss at 63 rebalances than at 5 for either positive fee. At every tested fee, 63 rebalances had the lowest RMSE and ES of the three schedules in both models.
 
-At 63 rebalances and zero fees, Heston still had RMSE 1.748 and 99% ES 6.600, compared with 0.867 and 2.938 under GBM. The fixed-volatility delta is the hedge policy in both simulations. These differences quantify its behavior under the two synthetic path models and include sampling and Heston grid effects. Each VaR and ES is a finite-sample estimate from one master seed.
+At 63 rebalances and zero fees, Heston had RMSE 1.748 and 99% ES 6.600, compared with 0.867 and 2.938 under GBM. The fixed-volatility delta is the hedge policy in both simulations. These differences quantify its behavior under the two synthetic path models and include sampling and Heston grid effects. Each VaR and ES is a finite-sample estimate from one master seed.
 
 ## CPU timings and memory
 
@@ -73,7 +73,7 @@ The host was an Intel Core i9-11900H at 2.50 GHz with 16 logical CPUs, running W
 
 Pricing time includes path generation and discounted-payoff aggregation, including summary statistics. Hedge time covers the ledger and hedge statistics on those sampled paths. Study time covers the entire Go study call. Process wall time also covers executable startup, JSON output and process exit. The Heston reference premium was computed separately and embedded in the executable. Windows peak RSS is the highest resident working set over the child process lifetime from `GetProcessMemoryInfo.PeakWorkingSetSize`. The raw records also report Go allocation counters over the study call.
 
-Each cell is the median of three fresh processes. The parentheses give the minimum and maximum process wall time. Each column's median is calculated independently.
+Timing and memory columns give the median of three fresh processes on this host, calculated independently for each metric. Parentheses give the minimum and maximum process wall time. The published sweep started after the local test jobs had stopped. An earlier validation sweep supplied no timing samples to this table.
 
 | Model | Paths | Pricing (ms) | Hedge (ms) | Study (ms) | Process wall (ms) | Peak RSS (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -86,7 +86,7 @@ Each cell is the median of three fresh processes. The parentheses give the minim
 | Heston | 65,536 | 998.9 | 1,484.7 | 2,492.2 | 2,531.2 (2,351.8–2,554.6) | 25.3 |
 | Heston | 262,144 | 3,897.5 | 6,252.1 | 10,213.7 | 10,295.2 (10,197.8–10,552.5) | 69.7 |
 
-At 262,144 paths, just over half the median study time was spent on the hedge in GBM and about 61% in Heston. Cumulative Go allocation medians were 1.182 GB for GBM and 0.590 GB for Heston. The timings include the work of each path implementation. GBM uses the general CPU engine, which generates additional per-scenario statistics, while Heston generates price paths directly for this study. These are three-instance measurements on a single host.
+At 262,144 paths, hedge time was just over half the median study time in GBM and about 61% in Heston. Cumulative Go allocation medians were 1.182 GB for GBM and 0.590 GB for Heston. GBM uses the general CPU engine, which generates additional per-scenario statistics. Heston generates price paths directly for this study.
 
 The hedge needs intermediate stock prices. The current CUDA backend requires `StorePaths=false` and supports fixed-coefficient GBM only, so both models ran on CPU.
 
