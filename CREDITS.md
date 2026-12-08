@@ -4,8 +4,9 @@ QuantaSpindle is independently written. These entries identify material referenc
 
 ## Dependencies and libraries
 
-- Go standard library, https://pkg.go.dev/std, Go 1.27.1. Provides concurrency, math, JSON, process control, and testing. CPU random generation uses the project's SplitMix64-v1/Box-Muller implementation in rng.go with standard-library math functions. Go is BSD-3-Clause licensed. Used as a toolchain/runtime dependency; its source was not copied into this repository.
+- Go standard library, https://pkg.go.dev/std, Go 1.27.1. Provides concurrency, math, JSON, process control, and testing. GBM CPU random generation uses the project's SplitMix64-v1/Box-Muller implementation in rng.go with standard-library math functions. The Heston study uses `math/rand/v2` PCG and normal sampling. Go is BSD-3-Clause licensed. Used as a toolchain/runtime dependency; its source was not copied into this repository.
 - NVIDIA cuRAND, https://docs.nvidia.com/cuda/archive/13.2.0/curand/device-api-overview.html, CUDA 13.2. Provides GPU random streams in the optional native runner. NVIDIA's toolkit license applies. Vendor source and libraries are not bundled. Runner calls use the documented API.
+- QuantLib 1.40, https://www.quantlib.org/. Its modified BSD-licensed analytic Heston engine provides the fixed-call reference price through its optional PyPI wheel. The wheel and library source are neither bundled nor required to build or run the Go study. [Wheel release and checksums](https://pypi.org/project/QuantLib/1.40/#files)
 
 ## Toolchains
 
@@ -20,6 +21,10 @@ QuantaSpindle is independently written. These entries identify material referenc
 ## Papers, standards, and technical documentation
 
 - Fischer Black and Myron Scholes, “The Pricing of Options and Corporate Liabilities” (1973). The hedging experiment uses the European call formula as an independent price reference and its stock delta as the trading rule. [Paper](https://doi.org/10.1086/260062)
+- Steven L. Heston, “A Closed-Form Solution for Options with Stochastic Volatility with Applications to Bond and Currency Options” (1993). Defines the stochastic-volatility model and analytic European call valuation. [Paper](https://doi.org/10.1093/rfs/6.2.327)
+- Roger Lord, Remmert Koekkoek and Dick van Dijk, “A Comparison of Biased Simulation Schemes for Stochastic Volatility Models” (2010). Defines the variance full-truncation scheme used in the study. [Paper](https://doi.org/10.1080/14697680802392496)
+- Hansjörg Albrecher, Philipp Mayer, Wim Schoutens and Jurgen Tistaert, “The Little Heston Trap” (2007). Provides the stable characteristic function used in the independent reference calculation. [Paper](https://www.ma.imperial.ac.uk/~ajacquie/IC_Num_Methods/IC_Num_Methods_Docs/Literature/HestonTrap.pdf)
+- Alan L. Lewis, “A Simple Option Formula for General Jump-Diffusion and Other Exponential Lévy Processes” (2001). Provides the Fourier inversion used in the independent reference calculation. A separate Lewis benchmark price from the QuantLib 1.40 test suite cross-checks the two analytic calculations. [Paper](https://www.maths.univ-evry.fr/pages_perso/crepey/Finance/ExpLevy.pdf), [Reference case](https://github.com/lballabio/QuantLib/blob/v1.40/test-suite/hestonmodel.cpp)
 - Columbia Monte Carlo notes, https://www.columbia.edu/~mh2078/MonteCarlo/MCS_Generate_RVars.pdf. Consulted for normal sampling and GBM moment checks. No text, code, or figures reused.
 - Go rand/v2 design discussion, https://go.dev/blog/randv2. Consulted for local seeded random generators. No code copied.
 - Gonum matrix documentation, https://pkg.go.dev/gonum.org/v1/gonum/mat. Consulted to compare numerical infrastructure and Cholesky factorization. Gonum is BSD-3-Clause licensed. No dependency or source copied.
@@ -35,7 +40,7 @@ All test inputs are synthetic. There is no bundled market data, calibration data
 ## Conceptual project references
 
 - stock-simulations, https://github.com/e-wrobel/stock-simulations and https://pkg.go.dev/github.com/e-wrobel/stock-simulations. Conceptual reference through accessible indexed documentation only. Repository access returned 404. Indexed GPL-3.0 metadata was observed. No source code, tests, data, assets, configuration, documentation, or structure were copied or modified. Its copyright notices were not inherited.
-- QuantLib, https://www.quantlib.org/. Official project description used for scope comparison. Modified BSD license. No code, data, assets, or documentation copied.
+- QuantLib, https://www.quantlib.org/. Official project description used for scope comparison. See also the analytic price reference above.
 - MSwM, https://cran.r-project.org/package=MSwM. Scope comparison for regime estimation, which QuantaSpindle does not provide. No dependency or material reused.
 
 See docs/competitive-landscape.md for naming-search sources and limits. No trademark clearance is claimed.
