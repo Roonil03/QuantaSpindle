@@ -43,6 +43,8 @@ At expiry, trade to zero shares and subtract the cash payoff `max(S_T − strike
 
 The example supplies invented share targets to isolate the accounting. To check a delta policy, calculate the share targets independently from the policy formula and compare them at entry and each rebalance as a separate step.
 
+For a zero-dividend call with remaining time `tau > 0`, the stock delta is `Phi((log(S/K) + (r + sigma²/2) × tau) / (sigma × sqrt(tau)))`, where `Phi` is the standard normal CDF. For a delta band of width `w` shares, keep the current inventory when its distance from delta is at most `w`. Otherwise trade to delta. Two invented spot paths that share the same prefix should produce identical trades throughout that prefix, even if their later prices settle on opposite sides of the strike. At expiry both cases liquidate their remaining inventory and settle their own payoff.
+
 ```python
 import math
 
