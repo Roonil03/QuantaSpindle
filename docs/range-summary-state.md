@@ -2,7 +2,7 @@
 
 `RunRangeWithState` is an opt-in Go API for aggregating independent scenario ranges without retaining the scenarios. It delivers through the existing ordered sink and returns `(RunSummary, *RunSummaryState, error)`. Existing `Run`, `RunRange` and `RunSummary` APIs keep their contracts. Their ordinary execution path performs no state serialization, configuration hashing or provenance allocation.
 
-This example stops on any failed run, even if it returns an accepted prefix. Save it as `main.go` in a separate directory with a Go module that depends on this repository, then run `go run .`. The same transport flow is checked by `go test . -run '^ExampleRunRangeWithState$'` from the repository root.
+This example stops on any failed run, even if it returns an accepted prefix. Save it as `main.go` in a separate directory with a Go module that depends on this repository, then run `go run .`.
 
 ```go
 package main

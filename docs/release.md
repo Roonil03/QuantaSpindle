@@ -5,7 +5,7 @@ The repository is public. The [changelog](../CHANGELOG.md) lists released featur
 ## Prepare a reviewable version
 
 - Confirm the module path is `github.com/Roonil03/QuantaSpindle` in go.mod, imports, examples, and README.
-- Run formatting, vet, CPU tests, supported race checks, and the conditional CUDA tests in [CUDA setup](cuda.md). Rebuild the native runner from the same source as the Go adapter, including the streaming capability and device-initialization failure classification.
+- Run the public formatting, build, vet, and CLI checks. Run applicable CPU, race, and CUDA tests from the local test suite. Rebuild the native runner from the same source as the Go adapter, including the streaming capability and device-initialization failure classification. [Contribution checks](../CONTRIBUTING.md) · [CUDA setup](cuda.md)
 - Record exact source identity, machine, toolchains, commands, outcomes, and any failed or unavailable checks in [validation](validation.md) and the relevant performance report.
 - Compare repeated matched workloads before claiming improvement. Record complete run latency separately from kernel/request time, and keep historical v0.1.0 measurements identifiable.
 - Review the final changes and resolve correctness findings before publication. Update the changelog with actual completed behavior and validation; do not convert a pending check into a pass.

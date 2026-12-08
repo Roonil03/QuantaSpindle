@@ -2,15 +2,14 @@
 
 The measured hedge risk, pricing coverage, Heston grid sensitivity, and CPU resource use are in the [results and reproduction guide](hedge-results.md).
 
-From the repository root, run the CPU study or inspect the deterministic ledger fixture.
+From the repository root, run the CPU study with either model.
 
 ```sh
 go run ./cmd/qshedge -model gbm -paths 4096 -steps 252 -seed 42 -workers 4 -batch-size 128
 go run ./cmd/qshedge -model heston -paths 4096 -steps 252 -seed 42 -workers 4 -batch-size 128
-go run ./cmd/qshedge -fixture
 ```
 
-Each successful invocation writes one JSONL record to standard output. GBM is the default model, with 4,096 scenarios, 252 steps, seed 1, batches of 128, and up to eight CPU workers based on `GOMAXPROCS`. The step grid needs at least 64 intervals to fit all the hedge schedules. The fixture uses a fixed path and its own fee and event times. The CPU supplies intermediate spot prices for the ledger. The current CUDA backend requires `StorePaths=false`, so it cannot supply the same path data for a matched comparison.
+Each successful invocation writes one JSONL record to standard output. GBM is the default model, with 4,096 scenarios, 252 steps, seed 1, batches of 128, and up to eight CPU workers based on `GOMAXPROCS`. The step grid needs at least 64 intervals to fit all the hedge schedules. The CPU supplies intermediate spot prices for the ledger. The current CUDA backend requires `StorePaths=false`, so it cannot supply the same path data for a matched comparison.
 
 ## Contract and cash flows
 
@@ -20,7 +19,7 @@ For a schedule of `m` interior rebalances and a grid with `n` steps, rebalance `
 
 Cash earns or pays the risk-free rate between events. At a trade, the cash balance decreases by the signed share change times spot plus the fee. The fee is the absolute trade notional times the basis-point rate divided by 10,000. Turnover and nominal fees include entry, every rebalance, and liquidation. At expiry, the whole stock position is sold and the short call pays `max(S_T − K, 0)`. The resulting cash balance is the terminal hedge error, with a positive value denoting gain. The terminal value of fees carries each fee forward to expiry at the risk-free rate. On the same path and schedule, gross hedge error minus net hedge error equals this terminal fee amount.
 
-The deterministic fixture has stock prices 100, 110, and 120, with its sole interior rebalance at half a year and a 10 bp fee. It reports the individual cash flows, positions, gross and net terminal hedge error, and both nominal and terminal-value costs. Reconcile ledger identities to absolute tolerance `1e-12` in cash units.
+The public conventions include a worked procedure for building a cash ledger from your own spot and share inputs. [Independent ledger checks](../text-context.md#ledger-cases)
 
 ## Heston paths and reference premium
 

@@ -29,15 +29,17 @@ Developer Command Prompt with x64 compiler tools initialized. For example:
 ```powershell
 ./scripts/build-cuda.ps1 -Nvcc 'C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.2/bin/nvcc.exe'
 $env:QS_CUDA_RUNNER = (Resolve-Path ./local/quantaspindle-cuda.exe).Path
-go test ./cuda -v
+go run ./cmd/quantaspindle -backend cuda -cuda-runner $env:QS_CUDA_RUNNER -paths 37 -steps 7 -workers 1 -batch 8 -summary-only
 ```
 
 On Linux with a supported host compiler:
 
 ```sh
 CUDA_ARCH=sm_86 sh scripts/build-cuda.sh
-QS_CUDA_RUNNER="$PWD/local/quantaspindle-cuda" go test ./cuda -v
+go run ./cmd/quantaspindle -backend cuda -cuda-runner "$PWD/local/quantaspindle-cuda" -paths 37 -steps 7 -workers 1 -batch 8 -summary-only
 ```
+
+The public command exercises several batches and reports the executed backend and completed scenario count. If you have local CUDA tests, set `QS_CUDA_RUNNER` to the built runner's absolute path and run `go test -count=1 ./cuda ./hybrid`.
 
 The default architecture `sm_86` targets the tested RTX 3060 Laptop GPU; choose
 `-Architecture sm_XX` on PowerShell or `CUDA_ARCH=sm_XX` on Linux for your device.
