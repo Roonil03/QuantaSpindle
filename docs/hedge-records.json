@@ -1,0 +1,14 @@
+{
+  "format": "qshedge JSONL",
+  "source_revision": "37a254f30d6f6716ef8f6717689216e314f0d1e8",
+  "records": 87,
+  "bytes": 1063446,
+  "sha256": "8ce9d08ecc4aaa08de31969c325d1c045c8f9fdd8f384586ca67ec8f4f386de1",
+  "pull_request": "https://github.com/Roonil03/QuantaSpindle/pull/79",
+  "comment_ids": [
+    7509431140,
+    7509434400,
+    7509438687,
+    7509441437
+  ]
+}
