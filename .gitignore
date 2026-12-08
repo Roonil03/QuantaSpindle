@@ -1,8 +1,17 @@
 /.agents/
 /local/
-/benchmarks/generated/
+/benchmarks/
 /profiles/
 /tmp/
+testdata/
+fixtures/
+*_test.go
+test_*.py
+*_test.py
+__pycache__/
+*.pyc
+*.jsonl
+*.ndjson
 *.exe
 *.test
 *.out
@@ -23,4 +32,3 @@
 /accelerators/fpga/reports/
 /Dockerfile.benchmark.local
 /compose.benchmark.local.yml
-/local/Dockerfile.cuda

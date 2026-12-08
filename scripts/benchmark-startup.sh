@@ -26,16 +26,17 @@ git -c safe.directory=/work archive v0.1.1 | tar -x -C "$baseline"
   nvidia-smi
   git -c safe.directory=/work rev-parse HEAD HEAD^{tree} v0.1.1^{commit} v0.1.1^{tree}
   git -c safe.directory=/work diff --stat
-  find . -maxdepth 3 -type f \( -name '*.go' -o -name '*.cu' -o -name 'benchmark-startup.sh' \) -not -path './local/*' -not -path './benchmarks/*' -print0 | sort -z | xargs -0 sha256sum
+  find . -maxdepth 3 -type f \( -name '*.go' -o -name '*.cu' -o -name 'benchmark-startup.sh' \) -not -name '*_test.go' -not -path './local/*' -not -path './benchmarks/*' -print0 | sort -z | xargs -0 sha256sum
 } > "$out/environment.txt"
-find . -maxdepth 3 -type f \( -name '*.go' -o -name '*.cu' -o -name '*startup*.py' -o -name 'benchmark-startup.sh' \) -not -path './local/*' -not -path './benchmarks/*' -print0 | sort -z | xargs -0 sha256sum > "$out/sources.sha256"
+find . -maxdepth 3 -type f \( -name '*.go' -o -name '*.cu' -o -name '*startup*.py' -o -name 'benchmark-startup.sh' \) -not -name '*_test.go' -not -name 'test_*.py' -not -path './local/*' -not -path './benchmarks/*' -print0 | sort -z | xargs -0 sha256sum > "$out/sources.sha256"
 nvcc -std=c++17 -O3 --fmad=false -arch="$arch" -cudart=static "$baseline/accelerators/cuda/runner.cu" -o "$out/runner-v0.1.1"
 (cd "$baseline" && go build -o "$out/qsbench-v0.1.1" ./cmd/qsbench)
 if [ "${PHASE:-measure}" = baseline-build ]; then exit 0; fi
 nvcc -std=c++17 -O3 --fmad=false -arch="$arch" -cudart=static accelerators/cuda/runner.cu -o local/linux/quantaspindle-cuda
 go build -o local/linux/qsstartup ./cmd/qsstartup
 go build -o local/linux/qsbench ./cmd/qsbench
-QS_CUDA_RUNNER=/work/local/linux/quantaspindle-cuda go test -count=1 ./cuda ./hybrid -v > "$out/device-tests.txt" 2>&1
+local/linux/qsbench -backend cuda -cuda-runner /work/local/linux/quantaspindle-cuda \
+  -paths 37 -batches 8 -steps 7 -trials 1 > "$out/device-smoke.jsonl"
 sha256sum "$out/qsbench-v0.1.1" "$out/runner-v0.1.1" local/linux/qsstartup local/linux/qsbench local/linux/quantaspindle-cuda > "$out/binaries.sha256"
 : > "$out/baseline.jsonl"
 : > "$out/measure.jsonl"

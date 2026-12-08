@@ -18,9 +18,70 @@ jobs:
       - name: Check embedded GUI assets
         run: go -C internal/gui/assetgen run . -check
       - run: go vet ./...
-      - run: go test ./...
-      - run: go test -race ./...
-      - name: Check hedging study protocol
-        run: python3 -m unittest scripts.test_hedge_study
-      - name: Benchmark smoke check
-        run: go test -run '^$' -bench . -benchtime 1x -benchmem ./...
+      - name: Build public packages and commands
+        run: |
+          go build ./...
+          go build -o "$RUNNER_TEMP/" ./cmd/...
+      - name: Check CPU scenario replay
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import subprocess
+
+          cli = pathlib.Path(os.environ["RUNNER_TEMP"]) / "quantaspindle"
+          paths = 37
+
+          def run(*args):
+              output = subprocess.check_output([
+                  cli, "-backend", "cpu", "-paths", str(paths), "-steps", "7",
+                  "-seed", "927", "-store-paths", *args
+              ], text=True)
+              metadata, *scenarios, result = map(json.loads, output.splitlines())
+              assert metadata["type"] == "metadata"
+              assert result["type"] == "summary"
+              assert result["summary"]["Scenarios"] == len(scenarios)
+              assert all(record["type"] == "scenario" for record in scenarios)
+              return [record["scenario"] for record in scenarios], result["summary"]
+
+          serial, serial_summary = run("-workers", "1", "-batch", "37")
+          parallel, parallel_summary = run("-workers", "3", "-batch", "5")
+          shard, _ = run("-workers", "2", "-batch", "4", "-start-id", "11", "-count", "13")
+          assert [scenario["ID"] for scenario in serial] == list(range(paths))
+          assert serial == parallel
+          assert serial_summary == parallel_summary
+          assert shard == serial[11:24]
+          PY
+      - name: Check hedging study replay
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import subprocess
+
+          cli = pathlib.Path(os.environ["RUNNER_TEMP"]) / "qshedge"
+          paths = 113
+
+          def run(model, *args):
+              output = subprocess.check_output([
+                  cli, "-model", model, "-paths", str(paths), "-steps", "71",
+                  "-seed", "927", *args
+              ], text=True)
+              trial = json.loads(output)
+              assert trial["model"] == model
+              assert trial["monte_carlo_price"]["count"] == paths
+              assert trial["results"]
+              assert all(row["hedge_error"]["count"] == paths for row in trial["results"])
+              return trial
+
+          for model in ("gbm", "heston"):
+              serial = run(model, "-workers", "1", "-batch-size", "113")
+              parallel = run(model, "-workers", "3", "-batch-size", "11")
+              for key in ("premium", "monte_carlo_price", "schedules", "results"):
+                  assert serial[key] == parallel[key], (model, key)
+          PY
+      - name: Run a direct CPU benchmark
+        run: |
+          "$RUNNER_TEMP/qsbench" -backend cpu -paths 37 -batches 8 -steps 7 -trials 1

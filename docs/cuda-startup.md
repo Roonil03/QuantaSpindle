@@ -83,9 +83,9 @@ docker run --rm --user 0 --gpus all --entrypoint sh --mount "type=bind,source=$(
 
 For another machine, save the public two-stage Dockerfile from the [earlier experiment](cuda-performance.md#reproduction) as `Dockerfile.cuda-public`. Build it with `docker build -f Dockerfile.cuda-public -t quantaspindle-cuda-public .`. Substitute `quantaspindle-cuda-public` for `quantaspindle-cuda-benchmark:local` in the commands above. This alternative image has not been benchmarked here. Record the resulting image ID and device details alongside the new measurements.
 
-The script compiles both native executables with `nvcc -std=c++17 -O3 --fmad=false -arch=sm_86 -cudart=static`. The optional environment variables `TRIALS`, `REPEATS` and `PATHS_LIST` narrow the experiment. By default the script runs the device tests and full matrix, then calls `scripts/check-startup-records.py` and `scripts/summarize-startup.py`. They check completeness, routing, replay and timing boundaries and summarize each experiment separately.
+The script compiles both native executables with `nvcc -std=c++17 -O3 --fmad=false -arch=sm_86 -cudart=static`. The optional environment variables `TRIALS`, `REPEATS` and `PATHS_LIST` narrow the experiment. The current script runs a small multibatch CUDA workload and writes `device-smoke.jsonl` before starting the measurement matrix. It then calls `scripts/check-startup-records.py` and `scripts/summarize-startup.py`. They check completeness, routing, replay and timing boundaries and summarize each experiment separately.
 
-The current benchmark script also accepts `CUDA_ARCH`, defaulting to `sm_86`. Pass, for example, `-e CUDA_ARCH=sm_80` to `docker run` when that target is supported by your toolkit and GPU. Both tagged and current native builds use the selected target, which is recorded as `CUDA_ARCH=<target>` in `environment.txt`, including `PHASE=baseline-build` runs. The historical source selected above retains its original flags; use the current script for this option and record the new source and hardware as a separate experiment. Run the bounded command/metadata check with `python3 -m unittest scripts/test_benchmark_arch.py` in a Linux environment; it uses compiler stubs and produces no GPU timings.
+The current benchmark script also accepts `CUDA_ARCH`, defaulting to `sm_86`. Pass `-e CUDA_ARCH=sm_80` to `docker run` when that target is supported by your toolkit and GPU. Both tagged and current native builds use the selected target, which is recorded as `CUDA_ARCH=<target>` in `environment.txt`, including `PHASE=baseline-build` runs. Use the current script for this option and record the new source and hardware as a separate experiment.
 
 ### Current startup record handling
 
@@ -98,9 +98,9 @@ The checker also enforces each forced mode's backend before choosing the replay 
 A small CPU-only check needs no CUDA installation:
 
 ```sh
-go run ./cmd/qsstartup -modes cpu-default,cpu-default -paths 1,1 -trials 5 > startup.jsonl
-python3 scripts/summarize-startup.py startup.jsonl
-python3 -m unittest scripts/test_startup_records.py
+mkdir -p benchmarks/generated
+go run ./cmd/qsstartup -modes cpu-default,cpu-default -paths 1,1 -trials 5 > benchmarks/generated/startup.jsonl
+python3 scripts/summarize-startup.py benchmarks/generated/startup.jsonl
 ```
 
-The tests include synthetic complete sweeps for the verifier and a built-command/summarizer integration check. Synthetic CUDA records test the file contract and do not represent GPU execution or timing measurements.
+The duplicate mode and workload resolve to one case, yielding five measured records.

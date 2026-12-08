@@ -21,6 +21,8 @@ Build information and hashing are outside trial timing and Go allocation deltas.
 
 Run the historical commands below from the recorded original source (the matched CPU/CUDA experiment used delivery commit `3f41ec8`). Running them from v0.1.1 selects its session-enabled `cuda` mode and produces a new experiment, not the original one-process-per-batch baseline. The current `scripts/benchmark-cuda.sh` instead builds the tagged v0.1.0 runner and selects `cuda-batch` explicitly alongside the current `cuda` mode.
 
+From a current checkout, `sh scripts/benchmark-cpu.sh` uses the standalone CPU benchmark and writes `benchmarks/generated/cpu.jsonl`. It reports five timed repetitions for each scenario count, batch size and worker count after a warm-up. Run the original benchmark and profiling commands on the historical source for comparison with the v0.1.0 tables.
+
 Use identical models, seeds, step counts, scenario counts, batch sizes, output modes, and trial counts for comparisons. In this project a scenario contains one path per asset. Scenarios/s and asset paths/s are equal only for a single asset. Throughput, per-batch latency, and numerical validity are separate quantities.
 
 The pinned CPU environment is `golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66`. It was pulled on 2026-11-15. The module has no external dependencies. Use this local-only Dockerfile at the exact ignored path `Dockerfile.benchmark.local`:

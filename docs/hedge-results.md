@@ -92,7 +92,7 @@ The hedge needs intermediate stock prices. The current CUDA backend requires `St
 
 ## Reproduce the study
 
-The measured executable came from clean source `37a254f30d6f6716ef8f6717689216e314f0d1e8`. From a current checkout containing the scripts, the following PowerShell commands use a separate checkout for the measured Go source. The harness requires Python 3.11 or newer and a clean executable stamped by Go. The fixture prints the opening hedge, one rebalance and expiry settlement as one JSONL record.
+The measured executable came from clean source `37a254f30d6f6716ef8f6717689216e314f0d1e8`. From a current checkout containing the scripts, the following PowerShell commands use a separate checkout for the measured Go source. The harness requires Python 3.11 or newer and a clean executable stamped by Go.
 
 ```powershell
 $revision = '37a254f30d6f6716ef8f6717689216e314f0d1e8'
@@ -103,7 +103,6 @@ $exe = Join-Path (Get-Location) 'benchmarks/generated/qshedge.exe'
 $env:CGO_ENABLED = '0'
 go -C $source build -buildvcs=true -o $exe ./cmd/qshedge
 if ($LASTEXITCODE -ne 0) { throw 'qshedge build failed' }
-& $exe -fixture
 python scripts/hedge_study.py run --exe $exe --output benchmarks/generated/hedge-rerun.jsonl
 python scripts/hedge_study.py summarize benchmarks/generated/hedge-rerun.jsonl --output benchmarks/generated/hedge-rerun-summary.json
 ```

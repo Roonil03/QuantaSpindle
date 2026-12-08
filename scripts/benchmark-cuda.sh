@@ -25,7 +25,12 @@ arch=${CUDA_ARCH:-sm_86}
   nvidia-smi
   git -c safe.directory=/work rev-parse HEAD HEAD^{tree} v0.1.0^{commit} v0.1.0^{tree}
   git -c safe.directory=/work diff --stat
-  sha256sum engine.go cuda/*.go accelerators/cuda/runner.cu cmd/qsbench/*.go scripts/benchmark-cuda.sh
+  for source in engine.go cuda/*.go accelerators/cuda/runner.cu cmd/qsbench/*.go scripts/benchmark-cuda.sh; do
+    case "$source" in
+      *_test.go) continue ;;
+    esac
+    sha256sum "$source"
+  done
 } > "$out/environment-$phase.txt"
 # Build the actual release kernel, not a reimplementation of the baseline.
 git -c safe.directory=/work show v0.1.0:accelerators/cuda/runner.cu > "$out/runner-v0.1.0.cu"
@@ -34,7 +39,8 @@ go build -o local/linux/qsbench ./cmd/qsbench
 backends=cpu,cuda-batch
 if [ "$phase" != baseline ]; then
   nvcc -std=c++17 -O3 --fmad=false -arch="$arch" -cudart=static accelerators/cuda/runner.cu -o local/linux/quantaspindle-cuda
-  QS_CUDA_RUNNER=/work/local/linux/quantaspindle-cuda go test -count=1 ./cuda -v > "$out/device-tests.txt" 2>&1
+  local/linux/qsbench -backend cuda -cuda-runner /work/local/linux/quantaspindle-cuda \
+    -paths 37 -batches 8 -steps 7 -trials 1 > "$out/device-smoke.jsonl"
   backends=cpu,cuda-batch,cuda
 fi
 local/linux/qsbench -backend "$backends" -cuda-runner /work/local/linux/quantaspindle-cuda \

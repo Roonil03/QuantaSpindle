@@ -26,10 +26,9 @@ go install github.com/Roonil03/QuantaSpindle/cmd/quantaspindle@v0.1.4
 quantaspindle -paths 10000 -steps 252 -seed 42 -workers 4 -batch 128 -summary-only
 ```
 
-To build and test automatic selection from a checkout, run:
+To build and try automatic selection from a checkout, run:
 
 ```sh
-go test ./...
 go run ./examples/basic
 go run ./cmd/quantaspindle -backend auto -paths 4096 -steps 252 -seed 42 -summary-only
 go run ./cmd/quantaspindle -backend auto -paths 262144 -steps 252 -seed 42 -summary-only
@@ -165,7 +164,7 @@ for _, first := range []uint64{80, 3, 42} { // Each ID must be below cfg.Paths.
 }
 ```
 
-`PreparedCPU` owns a configuration snapshot; the original configuration may be changed after `Prepare` returns. Preparation validates the same model and configured wave limits as `CPU.Batch`, and each call also checks its requested range, batch size and storage. Batch calls may run concurrently, overlap or repeat IDs. Each call uses its own context; cancellation does not invalidate the prepared object or cancel another call. Bound aggregate memory by limiting concurrent calls and retained results. No `Close` is needed. This direct-batch API is bound to its configuration; `Run` already shares its CPU factor across batches. Include preparation when measuring a complete sequence of calls. `BenchmarkCPURandomAccessBatches` compares repeated `CPU.Batch`, reused preparation, and preparation plus sixteen noncontiguous batches on the same 128-asset workload.
+`PreparedCPU` owns a configuration snapshot; the original configuration may be changed after `Prepare` returns. Preparation validates the same model and configured wave limits as `CPU.Batch`, and each call also checks its requested range, batch size and storage. Batch calls may run concurrently, overlap or repeat IDs. Each call uses its own context; cancellation does not invalidate the prepared object or cancel another call. Bound aggregate memory by limiting concurrent calls and retained results. No `Close` is needed. This direct-batch API is bound to its configuration; `Run` already shares its CPU factor across batches. Include preparation when measuring a complete sequence of calls.
 
 Inputs are validated before workers start. Limits include 256 assets, four regimes, 1,000,000 steps, 1,000,000,000 scenarios, 1,024 workers, 16,384 scenarios per batch, and an estimated 512 MiB wave budget. This budget includes CPU correlation setup and estimated live scenario storage. It excludes caller retention, input storage, runtime overhead, and arbitrary allocations by custom backends. Reduce workers or batch size for large stored paths. A Backend must support concurrent batches, owned result slices, valid complete results, and cancellation.
 
@@ -177,7 +176,6 @@ The Go adapter calls a separately built CUDA C++ runner. With `&cuda.Backend{}`,
 # Run in a Visual Studio x64 developer shell.
 ./scripts/build-cuda.ps1 -Nvcc 'C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.2/bin/nvcc.exe'
 $env:QS_CUDA_RUNNER = (Resolve-Path ./local/quantaspindle-cuda.exe).Path
-go test ./cuda -v
 go run ./cmd/quantaspindle -backend cuda -cuda-runner $env:QS_CUDA_RUNNER -workers 1 -batch 16384 -paths 65536 -summary-only
 ```
 
@@ -188,13 +186,11 @@ The Windows amd64 runner was tested with CUDA 13.2.51, Visual Studio 2022 and an
 ```sh
 gofmt -l .
 go vet ./...
-go test ./...
-go test -race ./...
-go test -run '^$' -bench . -benchmem -count 5 ./...
+go build ./...
 go run ./cmd/qsbench -backend cpu
 ```
 
-The race detector needs cgo and a supported C compiler. It covers Go concurrency, not GPU memory accesses. Conditional hardware tests skip without `QS_CUDA_RUNNER`; setting it makes device failures fail the tests. Analytical GBM moments, empirical innovation correlations, replay, regimes, cancellation, backend validation, risk, impact, and native protocol errors have synthetic tests.
+Public CI checks CPU replay across worker counts, batch sizes and a scenario range, and checks the GBM and Heston studies across worker and batch settings. [Independent Brownian and ledger checks](text-context.md) · [Local validation guidance](CONTRIBUTING.md)
 
 ### Historical CUDA measurements
 

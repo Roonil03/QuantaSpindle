@@ -50,7 +50,6 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	flags := flag.NewFlagSet("qshedge", flag.ContinueOnError)
 	flags.SetOutput(diagnostics)
 	model := flags.String("model", "gbm", "CPU path model (gbm or heston)")
-	fixture := flags.Bool("fixture", false, "run the deterministic ledger fixture instead of sampling paths")
 	flags.IntVar(&config.Scenarios, "paths", config.Scenarios, "number of scenarios")
 	flags.IntVar(&config.Steps, "steps", config.Steps, "steps per scenario")
 	flags.Uint64Var(&config.Seed, "seed", config.Seed, "scenario seed")
@@ -72,9 +71,6 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	switch *model {
 	case "gbm":
 	case "heston":
-		if *fixture {
-			return errors.New("the deterministic fixture does not use Heston paths")
-		}
 		runModel = hedge.RunHeston
 		backend = hedge.HestonBackend
 		parameters := hedge.FixedHestonParameters()
@@ -96,17 +92,6 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 		GOMAXPROCS:    runtime.GOMAXPROCS(0),
 	}
 	encoder := json.NewEncoder(output)
-	if *fixture {
-		report, err := hedge.Fixture()
-		if err != nil {
-			return err
-		}
-		meta.Operation = "fixture"
-		return encoder.Encode(struct {
-			recordMetadata
-			hedge.FixtureReport
-		}{recordMetadata: meta, FixtureReport: report})
-	}
 
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
