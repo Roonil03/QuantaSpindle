@@ -6,36 +6,16 @@ import (
 	"io"
 	"os"
 	"runtime/debug"
-	"strconv"
 	"time"
 
 	"github.com/Roonil03/QuantaSpindle/cuda"
+	"github.com/Roonil03/QuantaSpindle/internal/benchmeta"
 )
 
-type buildIdentity struct {
-	Available     bool   `json:"available"`
-	ModulePath    string `json:"module_path,omitempty"`
-	ModuleVersion string `json:"module_version,omitempty"`
-	VCSRevision   string `json:"vcs_revision,omitempty"`
-	VCSModified   *bool  `json:"vcs_modified,omitempty"`
-}
+type buildIdentity = benchmeta.BuildIdentity
 
 func identifyBuild(info *debug.BuildInfo, ok bool) buildIdentity {
-	if !ok || info == nil {
-		return buildIdentity{}
-	}
-	identity := buildIdentity{Available: true, ModulePath: info.Main.Path, ModuleVersion: info.Main.Version}
-	for _, setting := range info.Settings {
-		switch setting.Key {
-		case "vcs.revision":
-			identity.VCSRevision = setting.Value
-		case "vcs.modified":
-			if modified, err := strconv.ParseBool(setting.Value); err == nil {
-				identity.VCSModified = &modified
-			}
-		}
-	}
-	return identity
+	return benchmeta.IdentifyBuild(info, ok)
 }
 
 type runnerIdentity struct {
