@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add `qshedge`, a CPU experiment for a discretely hedged European call, with a reproducible cash-ledger fixture, a Black–Scholes price comparison, and empirical trading-cost and tail-loss results. [Experiment guide](docs/hedging.md)
+- Add `qshedge`, a CPU experiment for a discretely hedged European call, with a reproducible cash-ledger fixture, Black–Scholes and Heston premium comparisons, and empirical trading-cost and tail-loss results. [Experiment guide](docs/hedging.md), [Benchmark results](docs/hedge-results.md)
 
 ## v0.1.4 - 2026-12-06
 

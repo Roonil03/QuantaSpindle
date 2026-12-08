@@ -1,5 +1,7 @@
 # European call hedging study
 
+The measured hedge risk, pricing coverage, Heston grid sensitivity, and CPU resource use are in the [results and reproduction guide](hedge-results.md).
+
 From the repository root, run the CPU study or inspect the deterministic ledger fixture.
 
 ```sh
