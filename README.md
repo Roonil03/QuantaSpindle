@@ -216,6 +216,7 @@ For bounded-memory approximate empirical VaR and expected shortfall, [`LossHisto
 
 ## Documentation
 
+- [European call hedging experiment](docs/hedging.md) covers the reproducible CPU study, its cash ledger, and comparisons of trading frequency and fees.
 - [Local browser GUI](#local-browser-gui) covers launch, inputs, backend selection and results.
 - [CUDA startup and automatic selection](docs/cuda-startup.md) gives small-batch comparisons with v0.1.1 and CPU, including one-off calls and repeated requests.
 - [CUDA build and backend guide](docs/cuda.md): optional runner setup, supported inputs, sessions, replay, protocol, and timing definitions.

@@ -19,6 +19,7 @@ QuantaSpindle is independently written. These entries identify material referenc
 
 ## Papers, standards, and technical documentation
 
+- Fischer Black and Myron Scholes, “The Pricing of Options and Corporate Liabilities” (1973). The hedging experiment uses the European call formula as an independent price reference and its stock delta as the trading rule. [Paper](https://doi.org/10.1086/260062)
 - Columbia Monte Carlo notes, https://www.columbia.edu/~mh2078/MonteCarlo/MCS_Generate_RVars.pdf. Consulted for normal sampling and GBM moment checks. No text, code, or figures reused.
 - Go rand/v2 design discussion, https://go.dev/blog/randv2. Consulted for local seeded random generators. No code copied.
 - Gonum matrix documentation, https://pkg.go.dev/gonum.org/v1/gonum/mat. Consulted to compare numerical infrastructure and Cholesky factorization. Gonum is BSD-3-Clause licensed. No dependency or source copied.
