@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add `qsconverge` for paired Heston grid comparisons and `qsband` for development, freezing and held-out evaluation of adaptive delta hedges. [Measured results and commands](docs/paired-hedging.md)
+- Keep test-only sources, fixtures and raw study outputs in ignored local paths. Public CI builds and exercises the commands. [Independent case-generation guide](text-context.md)
+
 - Add `qshedge`, a CPU experiment for a discretely hedged European call with Black–Scholes and Heston premium comparisons and empirical trading-cost and tail-loss results. [Experiment guide](docs/hedging.md) · [Benchmark results](docs/hedge-results.md) · [Independent ledger checks](text-context.md)
 
 ## v0.1.4 - 2026-12-06

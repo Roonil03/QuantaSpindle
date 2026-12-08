@@ -142,16 +142,24 @@ func Run(ctx context.Context, c Config) (Report, error) {
 	premium, delta := BlackScholes(initialSpot, maturity)
 	payoffNS := time.Since(payoffStart).Nanoseconds()
 	pathStart := time.Now()
+	source, err := gbmPathSource(ctx, c)
+	if err != nil {
+		return Report{}, err
+	}
+	pathNS := time.Since(pathStart).Nanoseconds()
+	return runStudy(ctx, c, premium, delta, source, start, Timings{PathGenerationNS: pathNS, PayoffAggregationNS: payoffNS})
+}
+
+func gbmPathSource(ctx context.Context, c Config) (PathSource, error) {
 	prepared, err := (quantaspindle.CPU{}).Prepare(ctx, quantaspindle.Config{
 		Paths: c.Scenarios, Steps: c.Steps, DT: maturity / float64(c.Steps),
 		Seed: c.Seed, Workers: 1, BatchSize: c.BatchSize, StorePaths: true,
 		Assets: []quantaspindle.Asset{{Name: "stock", InitialPrice: initialSpot, Mu: rate, Sigma: volatility}},
 	})
 	if err != nil {
-		return Report{}, err
+		return nil, err
 	}
-	pathNS := time.Since(pathStart).Nanoseconds()
-	source := func(ctx context.Context, first uint64, count int) ([][]float64, error) {
+	return func(ctx context.Context, first uint64, count int) ([][]float64, error) {
 		batch, err := prepared.Batch(ctx, first, count)
 		if err != nil {
 			return nil, err
@@ -162,8 +170,7 @@ func Run(ctx context.Context, c Config) (Report, error) {
 			paths[i] = scenario.Prices[0]
 		}
 		return paths, nil
-	}
-	return runStudy(ctx, c, premium, delta, source, start, Timings{PathGenerationNS: pathNS, PayoffAggregationNS: payoffNS})
+	}, nil
 }
 
 // RunPaths applies the fixed Black-Scholes delta policy to custom paths,

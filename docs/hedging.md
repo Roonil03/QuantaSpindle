@@ -2,6 +2,8 @@
 
 The measured hedge risk, pricing coverage, Heston grid sensitivity, and CPU resource use are in the [results and reproduction guide](hedge-results.md).
 
+The follow-up experiment holds hedge dates fixed across four Brownian grids and compares scheduled hedges with adaptive bands selected on separate development paths. [Paired convergence and adaptive hedge results](paired-hedging.md)
+
 From the repository root, run the CPU study with either model.
 
 ```sh

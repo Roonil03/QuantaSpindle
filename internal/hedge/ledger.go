@@ -67,6 +67,14 @@ func (d hedgeDate) delta(spot float64) float64 {
 	return normalCDF(standardizedLogMoneyness(spot, d.driftTime, d.volatilityTime))
 }
 
+func makeHedgeDate(step int, at float64) hedgeDate {
+	remaining := maturity - at
+	return hedgeDate{
+		step: step, volatilityTime: volatility * math.Sqrt(remaining),
+		driftTime: (rate + 0.5*volatility*volatility) * remaining,
+	}
+}
+
 // Schedule describes actual intermediate trades, in addition to the initial
 // hedge and mandatory final liquidation. Times are in years.
 type Schedule struct {
@@ -106,11 +114,7 @@ func makePlans(steps int) ([scheduleCount]hedgePlan, []hedgeDate) {
 			deltaIndex, exists := deltaByStep[step]
 			if !exists {
 				deltaIndex = len(dates)
-				remaining := maturity - at
-				dates = append(dates, hedgeDate{
-					step: step, volatilityTime: volatility * math.Sqrt(remaining),
-					driftTime: (rate + 0.5*volatility*volatility) * remaining,
-				})
+				dates = append(dates, makeHedgeDate(step, at))
 				deltaByStep[step] = deltaIndex
 			}
 			plan.schedule.Steps[j-1] = step
