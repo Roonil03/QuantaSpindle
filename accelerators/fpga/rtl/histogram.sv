@@ -1,4 +1,6 @@
-module histogram (
+module histogram #(
+    parameter integer OPTIMIZED = 0
+) (
     input  logic               clk,
     input  logic               rst,
     input  logic               cancel,
@@ -38,11 +40,14 @@ module histogram (
     logic [7:0] index;
     logic [7:0] pending_bin;
     logic pending_last;
+    logic write_pending;
+    logic count_forwarded;
+    logic [20:0] forwarded_count;
 
     logic running;
     logic [7:0] input_bin, ram_read_bin, ram_write_bin;
-    logic [20:0] ram_write_data;
-    logic ram_read, ram_write;
+    logic [20:0] ram_write_data, update_count;
+    logic ram_read, ram_write, ram_forward;
     logic range_error, frame_error;
 
     assign running = !rst && !cancel;
@@ -62,16 +67,25 @@ module histogram (
     assign ram_read = running && ((state == OUTPUT_READ) ||
         (in_valid && in_ready && !range_error && !frame_error));
     assign ram_read_bin = (state == OUTPUT_READ) ? index : input_bin;
-    assign ram_write = running && ((state == CLEAR) || (state == UPDATE));
+    assign ram_write = running && ((state == CLEAR) ||
+        ((OPTIMIZED != 0) ? write_pending : (state == UPDATE)));
     assign ram_write_bin = (state == CLEAR) ? index : pending_bin;
-    assign ram_write_data = (state == CLEAR) ? 21'd0 : (ram_read_data + 1'b1);
+    assign update_count = ((OPTIMIZED != 0) && count_forwarded) ? forwarded_count : ram_read_data;
+    assign ram_write_data = (state == CLEAR) ? 21'd0 : (update_count + 1'b1);
+
+    // Repeated hits use the value being written, avoiding a same-address RAM read/write.
+    assign ram_forward = (OPTIMIZED != 0) && ram_read && ram_write && (ram_read_bin == ram_write_bin);
 
     // Sequential clearing preserves block RAM inference and isolates each frame.
     always_ff @(posedge clk) begin
-        if (ram_read)
+        if (ram_read && !ram_forward)
             ram_read_data <= counters[ram_read_bin];
         if (ram_write)
             counters[ram_write_bin] <= ram_write_data;
+        if (ram_read)
+            count_forwarded <= ram_forward;
+        if (ram_forward)
+            forwarded_count <= ram_write_data;
     end
 
     always_ff @(posedge clk) begin
@@ -83,10 +97,13 @@ module histogram (
             index <= 8'd0;
             pending_bin <= 8'd0;
             pending_last <= 1'b0;
+            write_pending <= 1'b0;
         end else if (cancel && state != IDLE && state != ERROR) begin
             state <= ERROR;
             error_code <= CANCELED;
+            write_pending <= 1'b0;
         end else begin
+            write_pending <= 1'b0;
             case (state)
                 IDLE: if (start_valid && start_ready) begin
                     accepted_count <= 21'd0;
@@ -112,7 +129,9 @@ module histogram (
                         accepted_count <= accepted_count + 1'b1;
                         pending_bin <= input_bin;
                         pending_last <= in_last;
-                        state <= UPDATE;
+                        write_pending <= 1'b1;
+                        if ((OPTIMIZED == 0) || in_last)
+                            state <= UPDATE;
                     end
                 end
                 UPDATE: begin

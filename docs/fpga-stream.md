@@ -5,10 +5,12 @@ The synthesizable `histogram` module takes one frame of signed Q16.16 portfolio 
 ## Frame timing
 
 1. Transfer `start_count` with `start_valid` and `start_ready`. The 21-bit count must be in `1..1,048,576`. The core clears one counter per cycle for 256 cycles before raising `in_ready`.
-2. Transfer each `in_loss` with `in_valid` and `in_ready`. The sender must assert `in_last` on exactly the declared final transfer. The baseline uses one cycle to read the addressed counter and a second to write the increment, so it can accept one sample every two cycles. `accepted_count` starts at zero on each start transfer and advances with each in-range, correctly framed sample, including a sample with a write pending.
+2. Transfer each `in_loss` with `in_valid` and `in_ready`. The sender must assert `in_last` on exactly the declared final transfer. `accepted_count` starts at zero on each start transfer and advances with each in-range, correctly framed sample, including a sample with a write pending.
 3. Transfer each `out_bin`, `out_count`, and `out_last` with `out_valid` and `out_ready`. Bins are emitted in ascending order from 0 to 255, including zero counts. Counts are 21 bits wide. The core keeps the output beat stable under backpressure. The `out_last` transfer completes the job, after which `start_ready` can rise for the next job.
 
 The core starts output only after receiving the complete, valid input frame and committing all its samples. The receiver holds a provisional result until the `out_last` handshake. A source that pauses is allowed to resume at any time. The host cancels a frame when its own deadline expires, including when a sender stops before completing the frame.
+
+The default `OPTIMIZED=0` uses one cycle to read the addressed counter and a second to write the increment, accepting one sample every two cycles. With `OPTIMIZED=1`, the read and write overlap, so the core can accept a sample every cycle. Consecutive samples in the same bin use the increment from the pending write and skip the colliding memory read. Both implementations emit result beats at the same cadence of one beat every two cycles when `out_ready` stays high.
 
 ## Loss mapping
 
