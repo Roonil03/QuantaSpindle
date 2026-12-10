@@ -112,13 +112,15 @@ func main() {
 
 The CPU is generating 500,000 scenarios. The metrics and histogram show the previous completed run of 10,000 scenarios, with 4,096 plotted.
 
-After installing the v0.1.4 CLI, start the GUI with this command.
+Start the installed CLI's local console with this command.
 
 ```sh
 quantaspindle gui
 ```
 
-Open the printed `http://127.0.0.1:<port>` address in your browser. Keep the terminal open while using the GUI and press Ctrl+C there to shut it down. The executable embeds the interface. CPU runs need only the executable and a browser. From a source checkout, use `go run ./cmd/quantaspindle gui`.
+Open the **complete URL** printed in the terminal. In a current source build, the part after `#` grants access to this session. Keep the link private. The page saves the session in the current tab and removes that part from the address bar. If tab storage is disabled, the link stays visible so refresh still works. To start another tab, open the original link again. Press Ctrl+C in the terminal to end the session. The executable embeds the interface. CPU runs need only the executable and a browser. From a source checkout, use `go run ./cmd/quantaspindle gui`.
+
+The current source build allows one interactive run at a time, with up to 500,000 scenarios, 1,000,000 steps and 128 million scenario-step updates. Multiply scenarios by steps to check the combined limit. For example, 500,000 scenarios at 252 steps use 126 million updates. The console cancels work after 60 seconds. Use the simulation CLI for longer jobs.
 
 For a single asset, enter the scenario count, steps, unsigned seed, initial price, annual drift and annual volatility. The form expresses drift and volatility as percentages. Each step spans 1/252 of a year. Choose **Auto** to use the existing routing policy, **CPU** for a CPU run, or **CUDA** to require the GPU. For CUDA, build the trusted native runner for your NVIDIA GPU and driver, then set `QS_CUDA_RUNNER` to its path before starting the GUI. [CUDA prerequisites and build instructions](docs/cuda.md#build-and-use)
 

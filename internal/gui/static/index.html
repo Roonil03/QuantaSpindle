@@ -53,7 +53,7 @@
               <div class="field-grid">
                 <div class="field">
                   <label for="paths">Scenarios</label>
-                  <input id="paths" name="paths" type="number" min="1" max="1000000000" value="1000" required>
+                  <input id="paths" name="paths" type="number" min="1" max="500000" value="1000" required>
                 </div>
                 <div class="field">
                   <label for="steps">Time steps</label>
@@ -105,10 +105,10 @@
           </fieldset>
 
           <div class="actions">
-            <button type="submit" id="run-button"><span class="run-icon" aria-hidden="true"></span><span id="run-button-label">Run simulation</span></button>
+            <button type="submit" id="run-button" disabled><span class="run-icon" aria-hidden="true"></span><span id="run-button-label">Run simulation</span></button>
             <button type="button" class="cancel-button" id="cancel-button" hidden>Cancel</button>
           </div>
-          <p id="run-status" class="run-status" role="status" aria-atomic="true">Ready to run.</p>
+          <p id="run-status" class="run-status" role="status" aria-atomic="true"></p>
           <p id="run-error" class="run-error" role="alert" hidden></p>
           <noscript><p class="run-error">Enable JavaScript to run simulations in this browser.</p></noscript>
         </form>

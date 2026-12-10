@@ -26,11 +26,44 @@ const backendNotes = {
   cuda: 'Run through the native CUDA runner.',
 };
 
+const launchMessage = 'Open the full URL printed by QuantaSpindle to run a simulation.';
+const sessionToken = readSessionToken();
+const maxRunUpdates = 128_000_000;
 const maxSeed = '18446744073709551615';
 let activeRun = null;
 let completedRequest = '';
 let runState = 'ready';
 let invalidField = null;
+
+runButton.disabled = !sessionToken;
+runStatus.textContent = sessionToken ? 'Ready to run.' : launchMessage;
+window.addEventListener('hashchange', () => {
+  if (window.location.hash.startsWith('#session=')) window.location.reload();
+});
+
+function readSessionToken() {
+  const storageKey = 'quantaspindle.gui.session';
+  const validToken = /^[A-Za-z0-9_-]{43}$/;
+  const fragment = window.location.hash;
+  if (fragment.startsWith('#session=')) {
+    const token = fragment.slice('#session='.length);
+    if (!validToken.test(token)) return '';
+    try {
+      window.sessionStorage.setItem(storageKey, token);
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch {
+      // Keep the launch fragment available for refresh when browser storage is blocked.
+    }
+    return token;
+  }
+  try {
+    const token = window.sessionStorage.getItem(storageKey);
+    if (token && validToken.test(token)) return token;
+  } catch {
+    // This tab needs the launch URL when browser storage is blocked.
+  }
+  return '';
+}
 
 function formatPercent(value, formatter = percentFormat) {
   const magnitude = Math.abs(value);
@@ -60,11 +93,15 @@ function readRequest() {
 }
 
 function validationError(request) {
+  const maxPaths = Number(fields.namedItem('paths').max);
+  const maxSteps = Number(steps.max);
   const checks = [
-    ['paths', Number.isInteger(request.paths) && request.paths >= 1 && request.paths <= 1_000_000_000,
-      'Enter a scenario count from 1 to 1,000,000,000.'],
-    ['steps', Number.isInteger(request.steps) && request.steps >= 1 && request.steps <= 1_000_000,
-      'Enter a whole number of time steps from 1 to 1,000,000.'],
+    ['paths', Number.isInteger(request.paths) && request.paths >= 1 && request.paths <= maxPaths,
+      `Enter a scenario count from 1 to ${countsFormat.format(maxPaths)}.`],
+    ['steps', Number.isInteger(request.steps) && request.steps >= 1 && request.steps <= maxSteps,
+      `Enter a whole number of time steps from 1 to ${countsFormat.format(maxSteps)}.`],
+    ['paths', request.paths * request.steps <= maxRunUpdates,
+      `Reduce scenarios or time steps to stay within ${countsFormat.format(maxRunUpdates)} scenario steps.`],
     ['seed', /^[0-9]+$/.test(request.seed) && (request.seed.length < maxSeed.length ||
       (request.seed.length === maxSeed.length && request.seed <= maxSeed)),
       `Enter a whole-number seed from 0 to ${maxSeed}.`],
@@ -237,7 +274,7 @@ form.addEventListener('input', (event) => {
   if (event.target.name === 'backend') {
     document.getElementById('backend-note').textContent = backendNotes[event.target.value];
   }
-  if (invalidField === event.target || runState === 'failed') {
+  if (invalidField === event.target || (invalidField === fields.namedItem('paths') && event.target === steps) || runState === 'failed') {
     clearError();
     runState = 'ready';
     runStatus.textContent = 'Ready to run.';
@@ -247,7 +284,7 @@ form.addEventListener('input', (event) => {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (activeRun) return;
+  if (!sessionToken || activeRun) return;
 
   clearError();
   const request = readRequest();
@@ -272,13 +309,15 @@ form.addEventListener('submit', async (event) => {
   try {
     const response = await fetch('/api/run', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${sessionToken}` },
+      redirect: 'error',
       body: JSON.stringify(request),
       signal: controller.signal,
     });
     const result = await response.json().catch(() => null);
     if (activeRun !== controller) return;
     if (!response.ok) {
+      if (response.status === 401) throw new Error(launchMessage);
       throw new Error(response.status === 409
         ? 'A simulation is still running. Wait a moment and try again.'
         : result?.error || `Simulation failed (HTTP ${response.status}).`);
