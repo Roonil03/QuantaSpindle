@@ -22,9 +22,15 @@
 // never counts undelivered scenarios. Sinks own delivered slices and may retain
 // them, in which case storage is the caller's responsibility.
 //
-// Use DefaultConfig and Run(ctx, cfg, CPU{}, sink) for portable CPU execution.
+// Use [DefaultConfig] and [Run] with [CPU] for portable execution.
 // CPU.Prepare snapshots a configuration and reuses its correlation factor for
 // concurrent, arbitrary-ID PreparedCPU.Batch calls with independent contexts.
+// [RunRange] retains absolute scenario IDs and their seed mapping.
+// [RunRangeWithState] returns a [RunSummaryState] that can merge accepted ID
+// ranges and their aggregates without retaining individual scenarios. Transport
+// the state with its binary methods. Decoding validates the versioned dimensions
+// and accepted ranges before replacing the destination.
+//
 // Full paths are opt-in; exact empirical VaR/expected shortfall require callers
 // to retain observations. SquareRootImpact is a separate execution overlay and
 // does not automatically alter simulated paths.
@@ -44,8 +50,13 @@
 // and whether the caller supplied a prepared CUDA service. Use an explicit
 // backend when replay requires a particular random generator.
 //
-// Compare complete call latency. For a reusable CUDA service, account for
-// preparation and shutdown when measuring a sequence of calls. Benchmarks and
-// reproduction commands are in the repository README:
-// https://github.com/Roonil03/QuantaSpindle.
+// When comparing complete call latency for a reusable CUDA service, account for
+// preparation and shutdown when measuring the request sequence.
+//
+// The [project README] describes the local browser console, the CPU hedging
+// studies, and the optional RTL-simulated histogram experiment for portfolio
+// tail risk. It also links to benchmark results, reproduction commands and
+// instructions for generating independent synthetic cases.
+//
+// [project README]: https://github.com/Roonil03/QuantaSpindle/blob/v0.1.5/README.md
 package quantaspindle

@@ -2,11 +2,11 @@
 
 `qsfpga` generates or reads portfolio losses, quantizes each accepted loss to signed Q16.16, and counts them in 256 bins. The normal QuantaSpindle CPU and CUDA commands run independently. The RTL path uses a local Verilator process. Its timings are simulation measurements. Physical board execution is unsupported and a request for it fails explicitly.
 
-From the repository root, use Go 1.27.1 for the matched Go run. To use RTL simulation, build the simulator with the FPGA quickstart and pass the resulting executable for your operating system. If you build the simulator in WSL, run the Go command or a Linux build of it inside WSL too.
+From the repository root, use Go 1.27.1 for the matched Go run. Build the pipeline simulator from the [FPGA quickstart](fpga.md#quickstart) before running the second command. If you build the simulator in WSL, run the Go command or a Linux build of it inside WSL too.
 
 ```sh
 go run ./cmd/qsfpga -mode go -source portfolio -paths 4096 -seed 17
-go run ./cmd/qsfpga -mode rtl-sim -runner ./accelerators/fpga/build/baseline/qs-histogram \
+go run ./cmd/qsfpga -mode rtl-sim -runner ./accelerators/fpga/build/pipeline/qs-histogram \
   -source portfolio -paths 4096 -seed 17
 ```
 
