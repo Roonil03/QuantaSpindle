@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 	"unicode/utf8"
 )
@@ -117,7 +116,25 @@ func (s *RunSummaryState) Ranges() []ScenarioRange {
 }
 
 func (s *RunSummaryState) validate() error {
-	if s == nil || s.assets < 1 || s.assets > 256 || len(s.means) != 3*s.assets || s.paths < 1 || s.paths > 1_000_000_000 || s.count > s.paths || !validSummaryIdentity(s.scope) || !validSummaryIdentity(s.backend) || s.fingerprint == [32]byte{} {
+	if err := s.validateMetrics(); err != nil {
+		return err
+	}
+	remaining, nextStart := s.count, uint64(0)
+	for _, r := range s.ranges {
+		if !validSummaryRange(r, nextStart, s.paths, remaining) {
+			return fmt.Errorf("summary state has invalid or overlapping accepted ranges")
+		}
+		remaining -= r.Count
+		nextStart = r.StartID + r.Count + 1
+	}
+	if remaining != 0 {
+		return fmt.Errorf("summary state count disagrees with accepted ranges")
+	}
+	return nil
+}
+
+func (s *RunSummaryState) validateMetrics() error {
+	if s == nil || s.assets < 1 || s.assets > maxSummaryAssets || len(s.means) != 3*s.assets || s.paths < 1 || s.paths > maxSummaryPaths || s.count > s.paths || !validSummaryIdentity(s.scope) || !validSummaryIdentity(s.backend) || s.fingerprint == [32]byte{} {
 		return fmt.Errorf("summary state has invalid identity, count or metric dimensions")
 	}
 	_, exponent := math.Frexp(float64(s.paths))
@@ -135,22 +152,15 @@ func (s *RunSummaryState) validate() error {
 			return fmt.Errorf("summary state has nonfinite finalized metrics")
 		}
 	}
-	var total, end uint64
-	for i, r := range s.ranges {
-		if r.Count == 0 || r.StartID >= s.paths || r.Count > s.paths-r.StartID || (i > 0 && r.StartID <= end) || r.Count > s.count-total {
-			return fmt.Errorf("summary state has invalid or overlapping accepted ranges")
-		}
-		total += r.Count
-		end = r.StartID + r.Count
-	}
-	if total != s.count {
-		return fmt.Errorf("summary state count disagrees with accepted ranges")
-	}
 	return nil
 }
 
+func validSummaryRange(r ScenarioRange, nextStart, paths, remaining uint64) bool {
+	return r.Count > 0 && r.StartID >= nextStart && r.StartID < paths && r.Count <= paths-r.StartID && r.Count <= remaining
+}
+
 func validSummaryIdentity(value string) bool {
-	return len(value) > 0 && len(value) <= 4096 && utf8.ValidString(value)
+	return len(value) > 0 && len(value) <= maxSummaryIdentityBytes && utf8.ValidString(value)
 }
 
 // Summary finalizes this state's means without mutating it. Empty states return
@@ -240,7 +250,7 @@ func mergeSummaryRanges(a, b []ScenarioRange) ([]ScenarioRange, error) {
 // The wire schema is versioned and deliberately separate from private state.
 // Treat encoded state as opaque trusted-worker data, not an attestation that
 // scenarios were actually computed. Neither a fingerprint nor scope authenticates it.
-type summaryStateWire struct {
+type summaryStateHeaderWire struct {
 	Version     int
 	Scope       string
 	Backend     string
@@ -248,8 +258,12 @@ type summaryStateWire struct {
 	Paths       uint64
 	Assets      int
 	Count       uint64
-	Means       []summaryMeanWire
-	Ranges      []ScenarioRange
+}
+
+type summaryStateWire struct {
+	summaryStateHeaderWire
+	Means  []summaryMeanWire
+	Ranges []ScenarioRange
 }
 
 type summaryMeanWire struct {
@@ -257,7 +271,22 @@ type summaryMeanWire struct {
 	Exponent                                                    int
 }
 
-const maxSummaryStateBytes = 64 << 20
+const (
+	maxSummaryStateBytes    = 64 << 20
+	maxSummaryIdentityBytes = 4096
+	maxSummaryAssets        = 256
+	maxSummaryPaths         = 1_000_000_000
+	maxSummaryMeans         = 3 * maxSummaryAssets
+
+	// JSON can use six bytes per identity byte. The remaining header
+	// fields and the opening Means key fit in 512 bytes.
+	maxSummaryHeaderBytes = 2*6*maxSummaryIdentityBytes + 512
+	// Each mean object plus separator takes fewer than 256 bytes,
+	// including five float64s and their field names.
+	maxSummaryMeansBytes = maxSummaryMeans*256 + 2 + len(summaryRangesKey)
+	summaryMeansKey      = `,"Means":`
+	summaryRangesKey     = `,"Ranges":`
+)
 
 // MarshalBinary encodes a validated state for transport, including all
 // compensated components and accepted range provenance. Version 1 uses JSON
@@ -267,7 +296,14 @@ func (s *RunSummaryState) MarshalBinary() ([]byte, error) {
 	if err := s.validate(); err != nil {
 		return nil, err
 	}
-	w := summaryStateWire{Version: 1, Scope: s.scope, Backend: s.backend, Fingerprint: s.fingerprint, Paths: s.paths, Assets: s.assets, Count: s.count, Ranges: s.ranges, Means: make([]summaryMeanWire, len(s.means))}
+	w := summaryStateWire{
+		summaryStateHeaderWire: summaryStateHeaderWire{
+			Version: 1, Scope: s.scope, Backend: s.backend, Fingerprint: s.fingerprint,
+			Paths: s.paths, Assets: s.assets, Count: s.count,
+		},
+		Means:  make([]summaryMeanWire, len(s.means)),
+		Ranges: s.ranges,
+	}
 	for i, m := range s.means {
 		w.Means[i] = summaryMeanWire{m.sum, m.correction, m.residual, m.residualCorrection, m.maxMagnitude, m.exponent}
 	}
@@ -283,32 +319,155 @@ func (s *RunSummaryState) MarshalBinary() ([]byte, error) {
 // inconsistent counts/ranges and payloads above 64 MiB are rejected. This does
 // not authenticate the producer or prove its declared configuration was used.
 func (s *RunSummaryState) UnmarshalBinary(data []byte) error {
-	if s == nil || len(data) > maxSummaryStateBytes || !utf8.Valid(data) {
-		return fmt.Errorf("summary state receiver is nil, transport exceeds 64 MiB or bytes are not valid UTF-8")
+	if s == nil || len(data) > maxSummaryStateBytes {
+		return fmt.Errorf("summary state receiver is nil or transport exceeds 64 MiB")
 	}
-	var w summaryStateWire
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&w); err != nil {
-		return fmt.Errorf("summary state transport: %w", err)
+
+	header, data, err := decodeSummaryHeader(data)
+	if err != nil {
+		return err
 	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		return fmt.Errorf("summary state transport has trailing data")
+	means, data, err := decodeSummaryMeans(data, 3*header.Assets)
+	if err != nil {
+		return err
 	}
-	if w.Version != 1 || w.Assets < 1 || w.Assets > 256 || len(w.Means) != 3*w.Assets {
-		return fmt.Errorf("unsupported summary state version or malformed metric dimensions")
+
+	candidate := RunSummaryState{
+		scope: header.Scope, backend: header.Backend, fingerprint: header.Fingerprint,
+		paths: header.Paths, assets: header.Assets, count: header.Count, means: means,
 	}
-	canonical, err := json.Marshal(w)
-	if err != nil || !bytes.Equal(data, canonical) {
-		return fmt.Errorf("summary state transport is not canonical version 1 encoding")
+	if err := candidate.validateMetrics(); err != nil {
+		return err
 	}
-	candidate := RunSummaryState{scope: w.Scope, backend: w.Backend, fingerprint: w.Fingerprint, paths: w.Paths, assets: w.Assets, count: w.Count, ranges: w.Ranges, means: make([]runMean, len(w.Means))}
-	for i, m := range w.Means {
-		candidate.means[i] = runMean{sum: m.Sum, correction: m.Correction, residual: m.Residual, residualCorrection: m.ResidualCorrection, maxMagnitude: m.MaxMagnitude, exponent: m.Exponent}
-	}
-	if err := candidate.validate(); err != nil {
+	candidate.ranges, err = decodeSummaryRanges(data, candidate.paths, candidate.count)
+	if err != nil {
 		return err
 	}
 	*s = candidate
 	return nil
+}
+
+// Canonical v1 places metadata before Means, followed by Ranges. Read
+// the bounded sections separately so the JSON decoder only sees one
+// Means value and never receives the range array.
+func decodeSummaryHeader(data []byte) (summaryStateHeaderWire, []byte, error) {
+	split := bytes.Index(data[:min(len(data), maxSummaryHeaderBytes)], []byte(summaryMeansKey))
+	if split < 0 {
+		return summaryStateHeaderWire{}, nil, fmt.Errorf("summary state transport is missing its canonical means field")
+	}
+	prefix := make([]byte, split+1)
+	copy(prefix, data[:split])
+	prefix[split] = '}'
+	var header summaryStateHeaderWire
+	if err := json.Unmarshal(prefix, &header); err != nil {
+		return summaryStateHeaderWire{}, nil, fmt.Errorf("summary state transport: %w", err)
+	}
+	if header.Version != 1 || header.Assets < 1 || header.Assets > maxSummaryAssets {
+		return summaryStateHeaderWire{}, nil, fmt.Errorf("unsupported summary state version or malformed metric dimensions")
+	}
+	canonical, err := json.Marshal(header)
+	if err != nil || !bytes.Equal(prefix, canonical) {
+		return summaryStateHeaderWire{}, nil, fmt.Errorf("summary state transport has noncanonical metadata")
+	}
+	return header, data[split+len(summaryMeansKey):], nil
+}
+
+func decodeSummaryMeans(data []byte, size int) ([]runMean, []byte, error) {
+	split := bytes.Index(data[:min(len(data), maxSummaryMeansBytes)], []byte(summaryRangesKey))
+	if split < 0 {
+		return nil, nil, fmt.Errorf("summary state transport is missing its canonical ranges field")
+	}
+	var storage [maxSummaryMeans]summaryMeanWire
+	encoded := data[:split]
+	if err := json.Unmarshal(encoded, &storage); err != nil {
+		return nil, nil, fmt.Errorf("summary state transport: %w", err)
+	}
+	// Comparing to the canonical array rejects duplicate fields, discarded
+	// extra entries, padded missing entries, and alternative spellings.
+	canonical, err := json.Marshal(storage[:size])
+	if err != nil || !bytes.Equal(encoded, canonical) {
+		return nil, nil, fmt.Errorf("summary state transport has noncanonical means or malformed metric dimensions")
+	}
+	means := make([]runMean, size)
+	for i, m := range storage[:size] {
+		means[i] = runMean{sum: m.Sum, correction: m.Correction, residual: m.Residual, residualCorrection: m.ResidualCorrection, maxMagnitude: m.MaxMagnitude, exponent: m.Exponent}
+	}
+	return means, data[split+len(summaryRangesKey):], nil
+}
+
+// decodeSummaryRanges validates and counts ranges before allocating their
+// exact storage. Each range consumes at least 23 bytes of the 64 MiB input.
+// The input ends at the enclosing state's closing brace.
+func decodeSummaryRanges(data []byte, paths, count uint64) ([]ScenarioRange, error) {
+	if count == 0 && bytes.Equal(data, []byte("null}")) {
+		return nil, nil
+	}
+	if count == 0 && bytes.Equal(data, []byte("[]}")) {
+		return []ScenarioRange{}, nil
+	}
+	data, ok := bytes.CutPrefix(data, []byte("["))
+	if !ok {
+		return nil, fmt.Errorf("summary state transport has invalid ranges")
+	}
+	remaining, nextStart := count, uint64(0)
+	rest := data
+	n := 0
+	for {
+		var r ScenarioRange
+		r, rest, ok = parseSummaryRange(rest)
+		if !ok || !validSummaryRange(r, nextStart, paths, remaining) {
+			return nil, fmt.Errorf("summary state has invalid or overlapping accepted ranges")
+		}
+		n++
+		remaining -= r.Count
+		nextStart = r.StartID + r.Count + 1
+		if bytes.Equal(rest, []byte("]}")) {
+			break
+		}
+		rest, ok = bytes.CutPrefix(rest, []byte(","))
+		if !ok {
+			return nil, fmt.Errorf("summary state transport has invalid ranges or trailing data")
+		}
+	}
+	if remaining != 0 {
+		return nil, fmt.Errorf("summary state count disagrees with accepted ranges")
+	}
+
+	ranges := make([]ScenarioRange, n)
+	for i := range ranges {
+		ranges[i], data, _ = parseSummaryRange(data)
+		data = data[1:] // Skip the validated comma or closing bracket.
+	}
+	return ranges, nil
+}
+
+func parseSummaryRange(data []byte) (ScenarioRange, []byte, bool) {
+	data, ok := bytes.CutPrefix(data, []byte(`{"StartID":`))
+	if !ok {
+		return ScenarioRange{}, nil, false
+	}
+	start, data, ok := parseSummaryRangeNumber(data, `,"Count":`)
+	if !ok {
+		return ScenarioRange{}, nil, false
+	}
+	count, data, ok := parseSummaryRangeNumber(data, "}")
+	return ScenarioRange{StartID: start, Count: count}, data, ok
+}
+
+func parseSummaryRangeNumber(data []byte, suffix string) (uint64, []byte, bool) {
+	var value uint64
+	digits := 0
+	// No canonical number can exceed the ten digits in maxSummaryPaths.
+	for _, b := range data[:min(len(data), 10)] {
+		if b < '0' || b > '9' {
+			break
+		}
+		value = 10*value + uint64(b-'0')
+		digits++
+	}
+	if digits == 0 || (digits > 1 && data[0] == '0') {
+		return 0, nil, false
+	}
+	rest, ok := bytes.CutPrefix(data[digits:], []byte(suffix))
+	return value, rest, ok
 }
