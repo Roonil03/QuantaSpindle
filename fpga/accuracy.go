@@ -59,10 +59,15 @@ func CompareAccuracy(original []float64, words []int32, observed Counts, confide
 		oracleCounts[oracleBin(quantized[i])]++
 		report.ExpectedObservedCounts[oracleBin(float64(words[i])/Scale)]++
 	}
+	var observedTotal uint64
 	for i, expected := range report.ExpectedObservedCounts {
+		observedTotal += uint64(observed[i])
 		if observed[i] != expected {
 			report.BinCountMismatches++
 		}
+	}
+	if observedTotal != uint64(len(words)) {
+		return AccuracyReport{}, fmt.Errorf("observed histogram has %d counts for %d input words", observedTotal, len(words))
 	}
 	referenceOriginal, err := quantaspindle.RiskFromLosses(original, confidence)
 	if err != nil {
