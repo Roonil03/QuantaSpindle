@@ -13,7 +13,16 @@ import (
 	"github.com/Roonil03/QuantaSpindle/hybrid"
 )
 
-const histogramSampleLimit = 4096
+const (
+	maxRunPaths          = 500_000
+	maxRunSteps          = 1_000_000
+	maxRunUpdates        = 128_000_000
+	maxCPUWorkers        = 8
+	cpuBatchSize         = 64
+	maxCUDABatchSize     = 16_384
+	maxCUDABatchUpdates  = 4_194_304
+	histogramSampleLimit = 4096
+)
 
 var errInvalidInput = errors.New("invalid simulation input")
 
@@ -44,6 +53,15 @@ type histogram struct {
 }
 
 func simulate(ctx context.Context, input runInput) (runResult, error) {
+	if input.Paths < 1 || input.Paths > maxRunPaths {
+		return runResult{}, fmt.Errorf("%w: paths must be in [1,%d]", errInvalidInput, maxRunPaths)
+	}
+	if input.Steps < 1 || input.Steps > maxRunSteps {
+		return runResult{}, fmt.Errorf("%w: steps must be in [1,%d]", errInvalidInput, maxRunSteps)
+	}
+	if input.Paths > maxRunUpdates/input.Steps {
+		return runResult{}, fmt.Errorf("%w: paths multiplied by steps must not exceed %d", errInvalidInput, maxRunUpdates)
+	}
 	seed, err := strconv.ParseUint(strings.TrimSpace(input.Seed), 10, 64)
 	if err != nil {
 		return runResult{}, fmt.Errorf("%w: seed must be an unsigned 64-bit decimal integer", errInvalidInput)
@@ -52,6 +70,10 @@ func simulate(ctx context.Context, input runInput) (runResult, error) {
 	cfg.Paths = input.Paths
 	cfg.Steps = input.Steps
 	cfg.Seed = seed
+	// Keep only a bounded wave of terminal results in either backend.
+	cfg.StorePaths = false
+	cfg.Workers = min(cfg.Workers, maxCPUWorkers)
+	cfg.BatchSize = cpuBatchSize
 	cfg.Assets[0].InitialPrice = input.InitialPrice
 	cfg.Assets[0].Mu = input.Drift
 	cfg.Assets[0].Sigma = input.Volatility
@@ -75,12 +97,15 @@ func simulate(ctx context.Context, input runInput) (runResult, error) {
 	}
 
 	var summary qs.RunSummary
+	cudaBatchSize := min(maxCUDABatchSize, maxCUDABatchUpdates/cfg.Steps)
 	switch input.Backend {
 	case "auto":
-		summary, _, err = hybrid.Run(ctx, cfg, hybrid.Options{CUDAWorkers: 1, CUDABatchSize: 16384}, sink)
+		summary, _, err = hybrid.Run(ctx, cfg, hybrid.Options{CUDAWorkers: 1, CUDABatchSize: cudaBatchSize}, sink)
 	case "cpu":
 		summary, err = qs.Run(ctx, cfg, qs.CPU{}, sink)
 	case "cuda":
+		cfg.Workers = 1
+		cfg.BatchSize = cudaBatchSize
 		summary, err = qs.Run(ctx, cfg, &cuda.Backend{}, sink)
 	default:
 		return runResult{}, fmt.Errorf("%w: unknown backend %q, use auto, cpu or cuda", errInvalidInput, input.Backend)
