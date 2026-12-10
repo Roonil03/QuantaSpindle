@@ -109,7 +109,7 @@ python scripts/hedge_study.py summarize benchmarks/generated/hedge-rerun.jsonl -
 
 Run from a clean checkout using `go build -buildvcs=true` with the same output path to evaluate its current source. The matrix uses four workers and batches of 128, with 3 fresh processes per sample size per model. The harness runs 24 matrix trials, 60 coverage trials, and 3 Heston grid trials. It can resume a run from its output JSONL and checks that existing records match the recorded build and configuration. [Study harness](../scripts/hedge_study.py)
 
-The manifest identifies the public pull request comments that contain the 87 raw trial records. The fetch checks that count and SHA-256 `8ce9d08ecc4aaa08de31969c325d1c045c8f9fdd8f384586ca67ec8f4f386de1` before writing the JSONL. The summary command can then reproduce the tables' inputs from that JSONL. [Published trial manifest](hedge-records.json)
+The manifest identifies the public pull request comments that contain the 87 raw trial records. The fetch verifies the declared byte and record counts and SHA-256 `8ce9d08ecc4aaa08de31969c325d1c045c8f9fdd8f384586ca67ec8f4f386de1` before replacing the destination file. It accepts manifests up to 16 KiB with up to 64 comment IDs, and JSONL up to 16 MiB with up to 4,096 records. The summary command can then reproduce the tables' inputs from that JSONL. [Published trial manifest](hedge-records.json)
 
 ```powershell
 python scripts/fetch_hedge_results.py docs/hedge-records.json benchmarks/generated/hedge-published.jsonl
