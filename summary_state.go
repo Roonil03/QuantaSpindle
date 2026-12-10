@@ -421,7 +421,7 @@ func decodeSummaryRanges(data []byte, paths, count uint64) ([]ScenarioRange, err
 		n++
 		remaining -= r.Count
 		nextStart = r.StartID + r.Count + 1
-		if bytes.Equal(rest, []byte("]}")) {
+		if len(rest) == 2 && rest[0] == ']' && rest[1] == '}' {
 			break
 		}
 		rest, ok = bytes.CutPrefix(rest, []byte(","))
