@@ -2,12 +2,24 @@
 
 ## Version scope
 
+- v0.1.5 includes the [European call hedge study](hedge-results.md) and [paired Heston and delta-band experiments](paired-hedging.md). The measured inputs, seeds, reference prices and sampling limits are recorded with each study.
 - The [streaming portfolio loss experiment](fpga-results.md) includes differential RTL simulation, formal safety checks and six routed ECP5 placements. Its CPU reference uses the existing empirical risk conventions. Physical hardware remains unmeasured.
-
 - The [startup and dispatch experiment](cuda-startup.md) compares the implementation shipped in v0.1.2 with the complete v0.1.1 CUDA adapter and native runner. It covers one-off calls, reusable services and the automatic backend choice.
 - **v0.1.0 historical record:** the environments, checks, CPU baselines, original one-process-per-batch CUDA measurements, PGO experiment, and publication verification below describe the original release work. They are not measurements of the optimized implementation.
 - **v0.1.1 follow-up:** per-run CUDA process/device reuse and its matched measurements are recorded in [CUDA performance](cuda-performance.md). Follow-up CI and rebuilt-device checks are recorded below, separately from the original release checks.
 - **Publication:** v0.1.0 remains at its original tag. A later documentation edit or GitHub release-note follow-up does not change its source, checksum, or behavior.
+
+## v0.1.5 release checks on 2026-12-10
+
+The implementation at [`5c9e374`](https://github.com/Roonil03/QuantaSpindle/commit/5c9e37448129a38cd9700e84ff3b5a560a0db59f) passed [CPU and FPGA CI](https://github.com/Roonil03/QuantaSpindle/actions/runs/48560362610). CI builds from public sources and uses disposable inputs. The additional Go and Python tests below run from the [local contributor suite](../CONTRIBUTING.md).
+
+- **Build and device checks.** On Windows amd64, Go 1.27.1 passed `go -C internal/gui/assetgen run . -check`, `go vet ./...`, `go build ./...` and `go test -count=1 -timeout=240s ./...`. The release check rebuilt the native runner from the same source with Visual Studio 2022 and nvcc 13.2.51 for `sm_86`. With `QS_CUDA_RUNNER` pointing to that build, device checks ran on an RTX 3060 Laptop GPU with driver 621.24.
+- **Range transport and concurrency.** On Linux amd64 under WSL, Go 1.27.1 passed `go test -race -count=1 -timeout=300s ./...`. A full-size 64 MiB version 1 round trip had reached the five-minute race-test timeout before [#100](https://github.com/Roonil03/QuantaSpindle/pull/100). The same case passed in 2.18 seconds after the range terminator check changed. The suite also checked canonical encoding and unchanged state on rejection.
+- **Browser and CLI.** Chrome checks covered launch, refresh, a separate tab, disabled tab storage, cancellation and restart. The CPU, CUDA and Auto CLI paths each returned 37 scenarios at 7 steps and seed 1. Auto selected CPU for that small run.
+- **Hedging.** The [README examples](../README.md#hedging-and-portfolio-experiments) returned nine policy combinations for each 4,096-path GBM and Heston run. Two blocks of 128 paths produced four paired grid comparisons. Fifteen importer checks passed. The [published manifest](hedge-records.json) reproduced all 87 trial records, 1,063,446 bytes and the recorded SHA-256.
+- **Portfolio risk.** The [Go and Verilator commands](fpga.md) agreed on input hashes, all 256 bins and both risk levels for 4,096 paths at seed 17, with `-stall 3` on each RTL design. The [measurement report](fpga-results.md) distinguishes simulated cycles and routed estimates from host timing. No physical FPGA was available.
+
+The [v0.1.5 release notes](https://github.com/Roonil03/QuantaSpindle/releases/tag/v0.1.5) are the publication record for the tag and Go module. Benchmark timings remain tied to their measured implementation commits.
 
 ## v0.1.4 release checks on 2026-12-06
 
