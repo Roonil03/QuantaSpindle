@@ -1,0 +1,21 @@
+# FPGA loss histogram numeric contract
+
+Version 1 accepts jobs of 1 through 1,048,576 signed portfolio losses as Go `float64` values in one common cash unit. Positive values are losses and negative values are gains. The CPU scenario engine and `PortfolioLoss` can produce these values from holdings and prices in a consistent currency.
+
+The host rejects NaN, infinity, and values outside the inclusive `[-128, +128]` cash-unit range before rounding. It multiplies each accepted loss by 65,536 and rounds to the nearest integer, choosing the even integer on a tie. The wire word is a signed 32-bit two's-complement Q16.16 integer in the inclusive range `[-8388608, +8388608]`. The host retains no negative-zero encoding. Each decoded word is within `1/131072` cash unit of its original value. Even a value just outside the declared cash range fails validation if it would round to an admissible word.
+
+The device counts 256 bins in ascending order. Bin `i` has edges `-128 + i` and `-127 + i`, where `i` is zero-based. Each interior edge belongs to the bin on its right. The final bin includes `+128`. For example, `-128` goes to bin 0, `-1` to bin 127, `0` to bin 128, and both `127` and `128` to bin 255. An original value just below a bin edge can round to that edge and enter the upper bin. A Q16.16 word outside the declared range fails the job.
+
+Device counters are unsigned 21-bit integers. All 1,048,576 samples can enter one bin. Host counters are `uint32` and the host aggregates them with `uint64` arithmetic. Job sizes outside the contract, invalid words, and invalid result counts are errors. A failed job has no usable partial result. [The FPGA guide](fpga.md) describes the transport and execution modes.
+
+## From counts to empirical tail risk
+
+The host uses the existing [Go loss histogram](tail-risk.md) with the same endpoints and order statistics. For `N` losses and confidence `c`, VaR uses nearest rank `ceil(c*N)`, and expected shortfall averages the largest `max(1, ceil((1-c)*N))` observations. Rank products within the existing `1e-12` relative boundary tolerance round to the nearest integer before applying the ceiling. Confidence must be finite and strictly between zero and one. Negative VaR and expected shortfall are possible.
+
+Each metric reports a midpoint estimate and two deterministic closed intervals. `quantized_bounds` enclose the exact statistic on the decoded Q16.16 observations. VaR uses the edges of its rank's bin. Expected shortfall uses weighted bin endpoints, taking only the required number of observations from the lowest bin represented in the tail. The endpoint means use exact rational arithmetic and outward rounding. `original_bounds` expand the quantized interval by half a Q16.16 step in each direction, round outward, and intersect with the declared cash range. Sorting preserves the half-step bound for paired order statistics. Averaging the same number of upper order statistics preserves it for expected shortfall. `midpoint_estimate` is computed from the quantized interval endpoints. All risk output is in input cash units.
+
+## Independent comparison
+
+`fpga.CompareAccuracy` compares the supplied words against an independent floor-and-midpoint encoder. It checks returned bin occupancies against an independent search over bin boundaries for the words actually sent. It calls `RiskFromLosses` on the original and independently rounded values, and computes its own midpoint reference from the rounded VaR bin and an integer-weighted sum of the tail bin midpoints.
+
+For each risk metric the report gives the two sorted empirical values and the oracle midpoint. `quantization_error` is the quantized empirical value minus the original empirical value. `binning_error` is the oracle midpoint minus the quantized empirical value. `implementation_error` is the reported midpoint minus the oracle midpoint. Tiny differences in the last value can arise from the host forming its expected-shortfall midpoint from two outward-rounded endpoints. `word_mismatches` and `bin_count_mismatches` are exact counts of encoding discrepancies and returned occupancy discrepancies, respectively. The report also checks whether the exact Go statistics lie in the stated quantized and original intervals.

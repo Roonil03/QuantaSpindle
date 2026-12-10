@@ -86,6 +86,24 @@ func NewLossHistogram(lower, upper float64, bins int) (*LossHistogram, error) {
 	return h, nil
 }
 
+// NewLossHistogramFromCounts constructs a histogram on the same grid as
+// NewLossHistogram, initialized with a copy of counts in ascending bin order.
+// It rejects a sum that would overflow uint64.
+func NewLossHistogramFromCounts(lower, upper float64, counts []uint64) (*LossHistogram, error) {
+	h, err := NewLossHistogram(lower, upper, len(counts))
+	if err != nil {
+		return nil, err
+	}
+	for i, count := range counts {
+		if math.MaxUint64-h.count < count {
+			return nil, fmt.Errorf("histogram count overflow at bin %d", i)
+		}
+		h.counts[i] = count
+		h.count += count
+	}
+	return h, nil
+}
+
 // Count returns the number of accepted losses (zero for a nil receiver).
 func (h *LossHistogram) Count() uint64 {
 	if h == nil {
