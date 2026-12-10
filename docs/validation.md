@@ -2,6 +2,8 @@
 
 ## Version scope
 
+- The [streaming portfolio loss experiment](fpga-results.md) includes differential RTL simulation, formal safety checks and six routed ECP5 placements. Its CPU reference uses the existing empirical risk conventions. Physical hardware remains unmeasured.
+
 - The [startup and dispatch experiment](cuda-startup.md) compares the implementation shipped in v0.1.2 with the complete v0.1.1 CUDA adapter and native runner. It covers one-off calls, reusable services and the automatic backend choice.
 - **v0.1.0 historical record:** the environments, checks, CPU baselines, original one-process-per-batch CUDA measurements, PGO experiment, and publication verification below describe the original release work. They are not measurements of the optimized implementation.
 - **v0.1.1 follow-up:** per-run CUDA process/device reuse and its matched measurements are recorded in [CUDA performance](cuda-performance.md). Follow-up CI and rebuilt-device checks are recorded below, separately from the original release checks.
@@ -96,7 +98,7 @@ Go allocations are per invocation and exclude the native child and device. GPU e
 
 An unrelated Python GPU process was visible during the container setup; no user process was stopped. These shared-host, sequential trials do not establish dedicated-GPU performance. The CUDA median full execution time was higher than the CPU median at all three tested sizes. No general crossover size or GPU speedup is claimed. CPU/CUDA random streams differ; analytical and moment comparisons test their distributions rather than identical paths. See docs/benchmarks.md for exact reproduction commands. Raw records remain local at `benchmarks/generated/batches-cpu.jsonl` and `benchmarks/generated/batches-cuda.jsonl`.
 
-Peak process memory, GPU memory peaks, and CUDA Nsight traces have not been collected. Go allocation measurements exclude native/device allocations. FPGA performance modeling, RTL simulation, vendor emulation, and physical board tests are not implemented or run. No board support or FPGA performance is claimed.
+Peak process memory, GPU memory peaks, and CUDA Nsight traces were outside this historical run. Go allocation measurements exclude native/device allocations. The original release preceded the [FPGA simulator and routed comparison](fpga-results.md).
 
 ## Standard Go PGO experiment
 

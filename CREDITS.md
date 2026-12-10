@@ -16,7 +16,7 @@ QuantaSpindle is independently written. These entries identify material referenc
 - Microsoft Visual C++, https://learn.microsoft.com/en-us/cpp/build/building-on-the-command-line, installed Visual Studio 2022 tools for Windows CUDA host compilation. Microsoft license applies; not bundled.
 - Docker Engine, https://docs.docker.com/engine/, local 29.9.3. Runs pinned Go CPU checks. Engine components and Docker Desktop have distinct licenses; no Docker software or base image is included in the repository.
 - GitHub Actions checkout and setup-go, https://github.com/actions/checkout and https://github.com/actions/setup-go, v4 and v5. CI workflow actions under MIT licenses. Referenced by workflow, not vendored.
-- FPGA toolchains: none used. See docs/fpga.md for future adapter requirements.
+- The optional FPGA workflow uses [Verilator](https://verilator.org/) for simulation, [Icarus Verilog](https://steveicarus.github.io/iverilog/) for independent RTL checks, [Yosys](https://yosyshq.net/yosys/) for synthesis and SAT verification, and [nextpnr](https://github.com/YosysHQ/nextpnr) with [Project Trellis](https://github.com/YosysHQ/prjtrellis) for ECP5 routing. These are external build tools. Generated models and device databases stay outside the source distribution. [Versions and measurements](docs/fpga-results.md)
 
 ## Papers, standards, and technical documentation
 
