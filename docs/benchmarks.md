@@ -65,4 +65,4 @@ docker run --rm --user 0 --gpus all --entrypoint sh --mount "type=bind,source=$(
 
 At the historical measurement revision, `qsbench` ran one warm-up and five measured trials for batch sizes 256, 4096, and 16384. Each JSON record includes the exact config, backend, Go version, elapsed time, Go allocations, and optional CUDA timing/provenance. `runtime.GC()` runs before timing each trial. It does not measure peak memory or include JSON encoding in the elapsed time. Record `docker image inspect`, `nvcc --version`, host compiler, OS, assigned resources, and `nvidia-smi` as well. Rebuild under another base only as a new experiment and record that identity; do not label it the recorded image.
 
-FPGA performance model, RTL simulation, vendor emulation, and physical board results are all unavailable. Keep them separate from CPU and CUDA measurements when adapters are added.
+The historical release had no FPGA measurements. The later [portfolio histogram benchmark](fpga-results.md) records matched Go and Verilator wall times, RTL cycles and ECP5 timing estimates separately. Physical board measurements remain unavailable.

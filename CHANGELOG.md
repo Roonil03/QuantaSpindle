@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `qsfpga` for opt-in portfolio tail risk with a Go reference and two Verilator simulations. The pipeline accepts consecutive updates to one bin at one sample per cycle without stalls. The ECP5 estimates cover the routed histogram core. Physical board performance remains unmeasured. [Quickstart](docs/fpga.md) · [Results](docs/fpga-results.md)
+
 - Add `qsconverge` for paired Heston grid comparisons and `qsband` for development, freezing and held-out evaluation of adaptive delta hedges. [Measured results and commands](docs/paired-hedging.md)
 - Keep test-only sources, fixtures and raw study outputs in ignored local paths. Public CI builds and exercises the commands. [Independent case-generation guide](text-context.md)
 

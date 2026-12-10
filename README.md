@@ -138,7 +138,7 @@ The wireframe terrain beside the title is decorative. Its projected grid suits a
 - **CUDA:** actual FP64 kernels for one asset with fixed drift and volatility. No supplied correlation, regimes, or stored paths. An explicit CUDA selection never falls back to CPU.
 - **Performance:** measured CUDA advantages depend on workload and whether setup is included. See [historical CUDA measurements](#historical-cuda-measurements).
 - **Interpretation:** presets are illustrative and uncalibrated. Scenarios follow caller assumptions; they are not forecasts. VaR/expected shortfall are finite-sample estimates, and the impact overlay is model dependent.
-- **Scope:** no jumps, volatility clustering, market-data loading, dividends, financing, or transaction matching. No FPGA execution, supported board, vendor emulation, or measured FPGA result.
+- **Scope:** no jumps, volatility clustering, market-data loading, dividends, financing, or transaction matching. A separate opt-in FPGA experiment processes portfolio losses after scenario generation.
 - **Replay:** scoped to the same implementation, backend, and toolchain; CUDA additionally requires the same runner build and device. CPU and CUDA use different generators and are compared statistically.
 
 ## Execution and replay
@@ -222,7 +222,8 @@ For bounded-memory approximate empirical VaR and expected shortfall, [`LossHisto
 - [Benchmark reproduction](docs/benchmarks.md): commands, environment identities, trial policy, profiling, and timing boundaries.
 - [Validation record](docs/validation.md): completed checks, historical baselines, and publication verification, each scoped to its source/version.
 - [Design review](docs/design-review.md): mathematical choices, execution contracts, independent origin, and subsequent design amendments.
-- [FPGA extension guide](docs/fpga.md) and [configuration template](examples/fpga-v1.json): a future backend contract; no executable FPGA implementation.
+- [FPGA quickstart](docs/fpga.md) runs portfolio tail risk on Go and two simulated streaming histogram designs.
+- [FPGA results](docs/fpga-results.md) compare execution times, VaR and expected-shortfall accuracy, and three ECP5 placement seeds per design.
 - [Competitive comparison](docs/competitive-landscape.md): reference scope and provisional naming limits.
 - [Changelog](CHANGELOG.md) and [release procedure](docs/release.md): version-specific changes and publication checks.
 - [Contribution guide](CONTRIBUTING.md), [conduct rules](CODE_OF_CONDUCT.md), and [security reporting](SECURITY.md): collaboration and private vulnerability reporting.

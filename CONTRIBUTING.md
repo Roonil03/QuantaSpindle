@@ -1,5 +1,7 @@
 # Contributing
 
+For FPGA changes, start with the [CPU and RTL quickstart](docs/fpga.md), generate independent signed losses using the [public numeric and timing conventions](text-context.md#streaming-portfolio-losses), and reproduce the [matched comparison](docs/fpga-results.md). Compare every bin and both risk levels, including under backpressure. Keep waveforms, formal harnesses and raw trial records in ignored paths. The separate FPGA CI job creates its portfolio inputs at run time.
+
 Use Go 1.27.1 or a later supported Go release. The CPU package needs only the Go standard library. From the repository root, run the public build and vet checks.
 
 ```sh
