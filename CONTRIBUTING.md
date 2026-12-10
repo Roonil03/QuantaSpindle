@@ -2,10 +2,10 @@
 
 For FPGA changes, start with the [CPU and RTL quickstart](docs/fpga.md), generate independent signed losses using the [public numeric and timing conventions](text-context.md#streaming-portfolio-losses), and reproduce the [matched comparison](docs/fpga-results.md). Compare every bin and both risk levels, including under backpressure. Keep waveforms, formal harnesses and raw trial records in ignored paths. The separate FPGA CI job creates its portfolio inputs at run time.
 
-Use Go 1.27.1 or a later supported Go release. The CPU package needs only the Go standard library. From the repository root, run the public build and vet checks.
+Use Go 1.27.1 or a later supported Go release. The CPU package needs only the Go standard library. From the repository root, check formatting, vet and build the packages, and verify the embedded console assets. Run `gofmt -w` on any Go files listed by the formatting check.
 
 ```sh
-gofmt -w .
+gofmt -l .
 go vet ./...
 go build ./...
 go -C internal/gui/assetgen run . -check
@@ -19,7 +19,7 @@ go test -race ./...
 go test -run '^$' -bench . -benchmem -count 5 ./...
 ```
 
-The race check needs cgo and a supported C compiler and covers Go concurrency. Public CI builds the commands, checks CPU replay across worker counts, batch sizes and a scenario range, and runs a small CPU benchmark. CUDA validation requires the optional NVIDIA toolkit, driver, compiler, and hardware. [CUDA setup](docs/cuda.md)
+The race check needs cgo and a supported C compiler and covers Go concurrency. Public CI builds the commands, checks CPU replay across worker counts, batch sizes and a scenario range, and runs a small CPU benchmark. It also checks GBM and Heston hedging replay and compares paired Heston results across worker counts. CUDA validation requires the optional NVIDIA toolkit, driver, compiler, and hardware. [CI workflow](.github/workflows/checks.yml) · [CUDA setup](docs/cuda.md)
 
 Open a pull request against main. Describe the input that changes behavior and the result after the change. Include the commands you ran and their results. For a failed check, include the command, tool versions, and a small synthetic example. Never attach credentials or private data.
 

@@ -3,7 +3,7 @@
 ![License: GPL version 3](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Go version](https://img.shields.io/badge/Go-1.27.1-00ADD8)
 [![Checks](https://github.com/Roonil03/QuantaSpindle/actions/workflows/checks.yml/badge.svg)](https://github.com/Roonil03/QuantaSpindle/actions/workflows/checks.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/Roonil03/QuantaSpindle.svg)](https://pkg.go.dev/github.com/Roonil03/QuantaSpindle@v0.1.4)
+[![Go Reference](https://pkg.go.dev/badge/github.com/Roonil03/QuantaSpindle.svg)](https://pkg.go.dev/github.com/Roonil03/QuantaSpindle@v0.1.5)
 
 QuantaSpindle is a Go library and CLI for reproducible synthetic financial market scenarios. It provides bounded CPU simulation and an optional native CUDA backend, with ordered results, cancellation, and explicit model assumptions.
 
@@ -16,13 +16,13 @@ Use the official Go 1.27.1 toolchain or a later supported release. Building the 
 Install the tagged library in your Go module:
 
 ```sh
-go get github.com/Roonil03/QuantaSpindle@v0.1.4
+go get github.com/Roonil03/QuantaSpindle@v0.1.5
 ```
 
 Install and run the CLI:
 
 ```sh
-go install github.com/Roonil03/QuantaSpindle/cmd/quantaspindle@v0.1.4
+go install github.com/Roonil03/QuantaSpindle/cmd/quantaspindle@v0.1.5
 quantaspindle -paths 10000 -steps 252 -seed 42 -workers 4 -batch 128 -summary-only
 ```
 
@@ -81,7 +81,7 @@ Explicit CUDA ranges support the same single-asset GBM model as full CUDA runs a
 
 Explicit ranges add `"range":{"start_id":400000,"count":600000}` to metadata and the final summary record. The summary also includes `"scope":"range"`; its scenario count and means cover only the selected range. Without either range flag, the output schema and full-run behavior stay unchanged. Range storage validation uses the selected count and accounts for a partial final batch, while retaining the configured total ID space. `-validate-only` performs the same range checks and includes the requested range in its sole validation record. Progress and error `completed` counts measure scenarios delivered in this invocation, starting from zero, rather than absolute IDs.
 
-To combine per-range aggregate means, weight each mean by its range's delivered scenario count, then divide by the total delivered count. Other aggregate statistics may require additional information. Simply averaging aggregate values is not a general merge procedure. The Go API exposes `Config.ValidateRange(startID, count)` and `RunRange(ctx, cfg, backend, startID, count, sink)` for the same absolute-ID selection and range-scoped summary. For mergeable range means without retaining scenarios, use [`RunRangeWithState`](docs/range-summary-state.md). Its state records accepted IDs and rejects incompatible or overlapping merges.
+To combine per-range aggregate means, weight each mean by its range's delivered scenario count, then divide by the total delivered count. Other aggregate statistics may require additional information. Simply averaging aggregate values is not a general merge procedure. The Go API exposes `Config.ValidateRange(startID, count)` and `RunRange(ctx, cfg, backend, startID, count, sink)` for the same absolute-ID selection and range-scoped summary. For mergeable range means without retaining scenarios, use `RunRangeWithState`. Its state records accepted IDs and rejects incompatible or overlapping merges. Use `MarshalBinary` and `UnmarshalBinary` to transport state between workers and the coordinator. Decoding validates the versioned dimensions and accepted ranges before replacing the destination. [Mergeable range summaries](docs/range-summary-state.md)
 
 ```go
 package main
@@ -118,9 +118,9 @@ Start the installed CLI's local console with this command.
 quantaspindle gui
 ```
 
-Open the **complete URL** printed in the terminal. In a current source build, the part after `#` grants access to this session. Keep the link private. The page saves the session in the current tab and removes that part from the address bar. If tab storage is disabled, the link stays visible so refresh still works. To start another tab, open the original link again. Press Ctrl+C in the terminal to end the session. The executable embeds the interface. CPU runs need only the executable and a browser. From a source checkout, use `go run ./cmd/quantaspindle gui`.
+Open the **complete URL** printed in the terminal and keep it private. The page saves the launch session in the current tab and shortens the address. If tab storage is disabled, the full link stays visible so refresh still works. To start another tab, open the original link again. Press Ctrl+C in the terminal to end the session. The executable embeds the interface. CPU runs need only the executable and a browser. From a source checkout, use `go run ./cmd/quantaspindle gui`.
 
-The current source build allows one interactive run at a time, with up to 500,000 scenarios, 1,000,000 steps and 128 million scenario-step updates. Multiply scenarios by steps to check the combined limit. For example, 500,000 scenarios at 252 steps use 126 million updates. The console cancels work after 60 seconds. Use the simulation CLI for longer jobs.
+The GUI allows one interactive run at a time, with up to 500,000 scenarios, 1,000,000 steps and 128 million scenario-step updates. Multiply scenarios by steps to check the combined limit. For example, 500,000 scenarios at 252 steps use 126 million updates. The console cancels work after 60 seconds. Use the simulation CLI for longer jobs.
 
 For a single asset, enter the scenario count, steps, unsigned seed, initial price, annual drift and annual volatility. The form expresses drift and volatility as percentages. Each step spans 1/252 of a year. Choose **Auto** to use the existing routing policy, **CPU** for a CPU run, or **CUDA** to require the GPU. For CUDA, build the trusted native runner for your NVIDIA GPU and driver, then set `QS_CUDA_RUNNER` to its path before starting the GUI. [CUDA prerequisites and build instructions](docs/cuda.md#build-and-use)
 
@@ -183,6 +183,21 @@ go run ./cmd/quantaspindle -backend cuda -cuda-runner $env:QS_CUDA_RUNNER -worke
 
 The Windows amd64 runner was tested with CUDA 13.2.51, Visual Studio 2022 and an RTX 3060 Laptop GPU (`sm_86`) on driver 621.24. The startup measurements used the same hardware from a Linux CUDA 12.4.131 container. NVIDIA tooling and libraries are separately licensed. [CUDA setup](docs/cuda.md) · [Validation record](docs/validation.md)
 
+## Hedging and portfolio experiments
+
+Run these commands from the repository root with Go 1.27.1.
+
+```sh
+go run ./cmd/qshedge -model gbm -paths 4096 -steps 252 -seed 42 -workers 4 -batch-size 128
+go run ./cmd/qshedge -model heston -paths 4096 -steps 252 -seed 42 -workers 4 -batch-size 128
+go run ./cmd/qsconverge -blocks 2 -paths-per-block 128
+go run ./cmd/qsfpga -mode go -source portfolio -paths 4096 -seed 17
+```
+
+- `qshedge` compares discrete European call hedges across rebalance schedules and fees. Its CPU study reports GBM and Heston pricing estimates, turnover, hedge error and empirical tail loss. The results guide includes a bounded importer that verifies the declared size, record count and SHA-256 before replacing the output file. [Hedging study](docs/hedging.md) · [Measured results and published trial records](docs/hedge-results.md)
+- `qsconverge` pairs Heston grids using shared Brownian increments and fixed hedge dates. `qsband develop`, `qsband freeze` and `qsband evaluate` compare frozen adaptive hedges against scheduled hedges at similar turnover on held-out paths. [Paired study and reproduction commands](docs/paired-hedging.md)
+- `qsfpga` computes portfolio tail risk from streamed signed losses using a Go reference or one of two Verilator histogram simulators. The ECP5 results cover synthesis and routing of the histogram core. Physical board performance remains unmeasured. [FPGA quickstart and simulator build](docs/fpga.md) · [Measured results](docs/fpga-results.md)
+
 ## Validation and measurements
 
 ```sh
@@ -192,7 +207,7 @@ go build ./...
 go run ./cmd/qsbench -backend cpu
 ```
 
-Public CI checks CPU replay across worker counts, batch sizes and a scenario range, and checks the GBM and Heston studies across worker and batch settings. [Independent Brownian and ledger checks](text-context.md) · [Local validation guidance](CONTRIBUTING.md)
+Public CI checks CPU scenario and hedging study replay, compares paired Heston results across worker counts and matches both RTL histogram simulations against Go. The public case-generation guide explains how to build independent Brownian paths, hedge ledgers and streams of signed portfolio losses. [Independent case generation](text-context.md) · [Local validation guidance](CONTRIBUTING.md)
 
 ### Historical CUDA measurements
 
@@ -204,7 +219,7 @@ The CPU supports single-asset and correlated multiasset geometric Brownian motio
 
 Each interval uses `S_next = S * exp((mu - sigma*sigma/2)*dt + sigma*sqrt(dt)*z)`. Time is in years. Drift and volatility are annualized. Correlation describes Brownian innovations. Symmetric positive semidefinite matrices, including singular perfect correlations, are accepted within the documented numerical tolerance. No jitter is silently added. A regime governs the current interval and transitions afterward. Transition probabilities apply per step; changing `DT` also changes their time interpretation.
 
-Each scenario reports final prices, simple returns, annualized sample volatility of step log returns, and maximum fractional drawdown on the sampled grid. One interval has zero sample volatility. Intrastep price extrema are not observed. Jumps, volatility clustering, calibration, dividends, financing, transaction matching, and market data loading are outside this release. Prices stay positive in the model; numerical overflow or underflow returns an error.
+Each scenario reports final prices, simple returns, annualized sample volatility of step log returns, and maximum fractional drawdown on the sampled grid. One interval has zero sample volatility. Intrastep price extrema are not observed. The scenario engine excludes jumps, stochastic volatility, calibration, dividends, financing, transaction matching and market data loading. Prices stay positive in the model. Numerical overflow or underflow returns an error.
 
 `RiskFromReturns` and `RiskFromLosses` compute exact empirical VaR and expected shortfall from observations retained by the caller. VaR uses the nearest rank `ceil(confidence*N)`. Expected shortfall averages the worst `ceil((1-confidence)*N)` losses, with at least one observation and documented near-integer rounding. Negative risk values are preserved for all-gain samples. These finite-sample estimates are not regulatory capital calculations.
 
@@ -217,7 +232,9 @@ For bounded-memory approximate empirical VaR and expected shortfall, [`LossHisto
 - [European call hedging experiment](docs/hedging.md) covers the reproducible CPU study, its cash ledger, and comparisons of trading frequency and fees.
 - [European call hedging results](docs/hedge-results.md) include GBM and Heston prices, hedge losses, CPU measurements, and the commands to reproduce them.
 - [Paired Heston convergence and delta-band hedging](docs/paired-hedging.md) gives the measured grid differences and compares frozen adaptive hedges with scheduled hedges at similar turnover.
+- [Independent case generation](text-context.md) gives conventions and examples for Brownian paths, hedge ledgers and streaming portfolio losses.
 - [Local browser GUI](#local-browser-gui) covers launch, inputs, backend selection and results.
+- [Mergeable range summaries](docs/range-summary-state.md) covers replay scope, overlap checks and bounded state transport.
 - [CUDA startup and automatic selection](docs/cuda-startup.md) gives small-batch comparisons with v0.1.1 and CPU, including one-off calls and repeated requests.
 - [CUDA build and backend guide](docs/cuda.md): optional runner setup, supported inputs, sessions, replay, protocol, and timing definitions.
 - [CUDA optimization measurements](docs/cuda-performance.md): matched workloads, repeated trials, outcomes, and measurement limits for the follow-up.
@@ -227,7 +244,7 @@ For bounded-memory approximate empirical VaR and expected shortfall, [`LossHisto
 - [FPGA quickstart](docs/fpga.md) runs portfolio tail risk on Go and two simulated streaming histogram designs.
 - [FPGA results](docs/fpga-results.md) compare execution times, VaR and expected-shortfall accuracy, and three ECP5 placement seeds per design.
 - [Competitive comparison](docs/competitive-landscape.md): reference scope and provisional naming limits.
-- [Changelog](CHANGELOG.md) and [release procedure](docs/release.md): version-specific changes and publication checks.
+- [v0.1.5 release](https://github.com/Roonil03/QuantaSpindle/releases/tag/v0.1.5), [changelog](CHANGELOG.md) and [release procedure](docs/release.md) cover version-specific changes and publication checks.
 - [Contribution guide](CONTRIBUTING.md), [conduct rules](CODE_OF_CONDUCT.md), and [security reporting](SECURITY.md): collaboration and private vulnerability reporting.
 - [Credits](CREDITS.md), [notice](NOTICE.md), and [license](LICENSE): attribution, independent origin, and GNU GPL version 3 terms.
 
